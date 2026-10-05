@@ -1,0 +1,77 @@
+@model CampusConnect.Application.DTOs.Communication.NoticeFormDto
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Post notice</h1>
+        <p class="page-subtitle">
+            A notice reaches every matching recipient's feed until it expires.
+        </p>
+    </div>
+    <a asp-action="Notices" class="btn btn-outline-secondary">Back to notices</a>
+</div>
+
+<div class="panel">
+    <div class="panel-body">
+        <form asp-action="Compose" method="post" class="row g-3">
+            <div class="col-12">
+                <label class="form-label" for="Form_Title">Title</label>
+                <input class="form-control" id="Form_Title" name="Form.Title" maxlength="200"
+                       value="@Model.Title" required />
+            </div>
+
+            <div class="col-12">
+                <label class="form-label" for="Form_Body">Message</label>
+                <textarea class="form-control" id="Form_Body" name="Form.Body" rows="5"
+                          maxlength="4000" required>@Model.Body</textarea>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="Form_Audience">Audience</label>
+                <select class="form-select" id="Form_Audience" name="Form.Audience">
+                    @foreach (var audience in Enum.GetValues<NoticeAudience>())
+                    {
+                        <option value="@audience" selected="@(Model.Audience == audience)">@audience</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="Form_Severity">Severity</label>
+                <select class="form-select" id="Form_Severity" name="Form.Severity">
+                    @foreach (var severity in Enum.GetValues<NoticeSeverity>())
+                    {
+                        <option value="@severity" selected="@(Model.Severity == severity)">@severity</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="Form_ExpiresAt">Expires (UTC, optional)</label>
+                <input type="datetime-local" class="form-control" id="Form_ExpiresAt" name="Form.ExpiresAt"
+                       value="@(Model.ExpiresAt?.ToString("yyyy-MM-ddTHH:mm"))" />
+                <div class="form-text">Leave empty for a permanent notice.</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="Form_TargetRole">Target role (only for SpecificRole)</label>
+                <input class="form-control" id="Form_TargetRole" name="Form.TargetRole"
+                       value="@Model.TargetRole" placeholder="e.g. FinanceOfficer" maxlength="50" />
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="Form_ActionUrl">Link (optional)</label>
+                <input class="form-control" id="Form_ActionUrl" name="Form.ActionUrl"
+                       value="@Model.ActionUrl" placeholder="/Registration" maxlength="300" />
+            </div>
+
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Publish notice</button>
+            </div>
+        </form>
+    </div>
+</div>

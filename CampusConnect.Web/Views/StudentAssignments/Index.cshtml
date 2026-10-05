@@ -1,0 +1,175 @@
+@model CampusConnect.Application.DTOs.Assignments.StudentAssignmentListDto
+@using CampusConnect.Domain.Enums
+@{
+    // Read once so every countdown on the page is judged against the same instant.
+    var now = DateTime.Now;
+}
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Assignments</h1>
+        <p class="page-subtitle">Work set for your registered courses.</p>
+    </div>
+</div>
+
+@if (Model.Assignments.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No assignments",
+                         "Your teachers have not set any work for your courses yet."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="kpi-grid">
+        <article class="kpi-card">
+            <span class="kpi-label">Not submitted</span>
+            <span class="kpi-value">@Model.PendingCount</span>
+            <span class="kpi-hint">still to hand in</span>
+        </article>
+
+        <article class="kpi-card">
+            <span class="kpi-label">Awaiting marks</span>
+            <span class="kpi-value">@Model.UngradedCount</span>
+            <span class="kpi-hint">submitted, not graded</span>
+        </article>
+
+        <article class="kpi-card">
+            <span class="kpi-label">Late</span>
+            <span class="kpi-value">@Model.LateCount</span>
+            <span class="kpi-hint">after the deadline</span>
+        </article>
+
+        <article class="kpi-card">
+            <span class="kpi-label">Average</span>
+            <span class="kpi-value">
+                @(Model.AveragePercentage is { } avg ? $"{avg:0.##}%" : "—")
+            </span>
+            <span class="kpi-hint">graded work only</span>
+        </article>
+    </div>
+
+    <div class="panel">
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Assignments and your submissions</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Assignment</th>
+                        <th scope="col">Due</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Marks</th>
+                        <th scope="col" class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Assignments)
+                    {
+                        var canSubmit = item.CanSubmit(now);
+
+                        <tr>
+                            <th scope="row" data-label="Assignment">
+                                @item.Title
+                                <div class="rule-hint">@item.CourseCode · Section @item.SectionCode</div>
+                                @if (!string.IsNullOrWhiteSpace(item.Description))
+                                {
+                                    <div class="rule-hint">@item.Description</div>
+                                }
+                                @if (item.HasAttachment)
+                                {
+                                    <a asp-controller="StudentAssignments" asp-action="Attachment"
+                                       asp-route-id="@item.AssignmentId" class="rule-hint">
+                                        @item.AttachmentOriginalFileName
+                                    </a>
+                                }
+                            </th>
+                            <td data-label="Due">
+                                @item.DueAt.ToString("dd MMM yyyy HH:mm")
+                                <div class="rule-hint">@item.DueDescription(now)</div>
+                            </td>
+                            <td data-label="Status">
+                                @switch (item.Status)
+                                {
+                                    case SubmissionStatus.NotSubmitted:
+                                        <span class="status-pill status-inactive">Not submitted</span>
+                                        break;
+                                    case SubmissionStatus.Submitted:
+                                        <span class="status-pill status-active">Submitted</span>
+                                        break;
+                                    case SubmissionStatus.Late:
+                                        <span class="status-pill status-warning">Late</span>
+                                        break;
+                                    default:
+                                        <span class="status-pill status-active">Graded</span>
+                                        break;
+                                }
+
+                                @if (item.SubmittedAt is not null)
+                                {
+                                    <div class="rule-hint">
+                                        @item.SubmittedAt.Value.ToString("dd MMM HH:mm")
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(item.Feedback))
+                                {
+                                    <div class="rule-hint">@item.Feedback</div>
+                                }
+                            </td>
+                            <td data-label="Marks">
+                                @if (item.MarksAwarded is { } marks)
+                                {
+                                    <span>@marks.ToString("0.##") of @item.MaxMarks.ToString("0.##")</span>
+                                    @if (item.Percentage is { } pct)
+                                    {
+                                        <div class="rule-hint">@pct.ToString("0.##")%</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="rule-hint">Not graded</span>
+                                }
+                            </td>
+                            <td class="text-end" data-label="Action">
+                                @if (canSubmit)
+                                {
+                                    <form asp-action="Submit" method="post" enctype="multipart/form-data"
+                                          asp-route-assignmentId="@item.AssignmentId" class="d-inline">
+                                        <input type="file" name="file" required
+                                               class="form-control form-control-sm d-inline-block"
+                                               style="max-width:14rem;"
+                                               aria-label="File for @item.Title" />
+                                        <button type="submit" class="btn btn-sm btn-primary mt-1">
+                                            @(item.Status == SubmissionStatus.NotSubmitted
+                                                ? "Submit"
+                                                : "Resubmit")
+                                        </button>
+                                    </form>
+                                }
+                                else if (item.Status == SubmissionStatus.Graded)
+                                {
+                                    <span class="rule-hint">Graded — closed</span>
+                                }
+                                else
+                                {
+                                    <span class="rule-hint">Submissions closed</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

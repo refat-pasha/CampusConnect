@@ -1,0 +1,109 @@
+@model CampusConnect.Application.DTOs.Scheduling.TimetableDto
+@{
+    // Edit and delete are only offered to scheduling staff; this partial is reused by the
+    // student and teacher views, which must not render management actions.
+    var canManage = User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin)
+        || User.IsInRole(AppRoles.Registrar) || User.IsInRole(AppRoles.DepartmentAdmin);
+}
+
+@if (TempData["ErrorMessage"] is string timetableError)
+{
+    <div class="alert alert-danger" role="alert">@timetableError</div>
+}
+else if (TempData["StatusMessage"] is string timetableStatus)
+{
+    <div class="alert alert-success" role="status">@timetableStatus</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@Model.Title</h1>
+        <p class="page-subtitle">
+            @Model.TotalSessions weekly session(s) across @Model.Days.Count day(s)
+        </p>
+    </div>
+
+    @if (canManage)
+    {
+        <a asp-controller="Schedules" asp-action="Form" class="btn btn-primary">Add class slot</a>
+    }
+</div>
+
+@if (Model.Days.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("Nothing scheduled",
+                         canManage
+                             ? "No class slots exist yet. Use \"Add class slot\" to book a room."
+                             : "You have no scheduled classes yet. Check back once registration is confirmed."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Weekly class schedule</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Day</th>
+                        <th scope="col">Time</th>
+                        <th scope="col">Course</th>
+                        <th scope="col">Section</th>
+                        <th scope="col">Room</th>
+                        @if (canManage)
+                        {
+                            <th scope="col" class="text-end">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var day in Model.Days)
+                    {
+                        @for (var i = 0; i < day.Sessions.Count; i++)
+                        {
+                            var session = day.Sessions[i];
+
+                            <tr>
+                                @* The day name is repeated only on the first row of each group,
+                                   which keeps long days readable without losing context. *@
+                                <th scope="row" data-label="Day">
+                                    @if (i == 0)
+                                    {
+                                        @day.Day
+                                    }
+                                </th>
+                                <td data-label="Time">
+                                    <strong>@session.TimeRange</strong>
+                                    <div class="rule-hint">@session.DurationMinutes min · @session.RoomType</div>
+                                </td>
+                                <td data-label="Course">
+                                    @session.CourseCode
+                                    <div class="rule-hint">@session.Title</div>
+                                </td>
+                                <td data-label="Section">@session.SectionCode</td>
+                                <td data-label="Room">@session.ClassroomCode</td>
+                                @if (canManage)
+                                {
+                                    <td class="text-end text-nowrap" data-label="Actions">
+                                        <a asp-controller="Schedules" asp-action="Form" asp-route-id="@session.Id"
+                                           class="btn btn-sm btn-outline-secondary">Edit</a>
+                                        <form asp-controller="Schedules" asp-action="Delete" method="post"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Remove this class slot?');">
+                                            <input type="hidden" name="id" value="@session.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                        </form>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

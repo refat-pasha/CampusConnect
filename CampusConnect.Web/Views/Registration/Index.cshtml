@@ -1,0 +1,218 @@
+﻿@model CampusConnect.Application.DTOs.Enrollment.RegistrationPageDto
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+@if (Model is null)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("Registration unavailable",
+                         "There is no active semester, or your student record could not be loaded."))" />
+        </div>
+    </div>
+    return;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Course registration</h1>
+        <p class="page-subtitle">@Model.SemesterName · @Model.StudentNumber · @Model.StudentName</p>
+    </div>
+
+    @if (Model.IsRegistrationOpen)
+    {
+        <span class="status-pill status-active">Registration open</span>
+    }
+    else
+    {
+        <span class="status-pill status-inactive">Registration closed</span>
+    }
+</div>
+
+<!-- Credit load summary: the exact numbers the rule engine evaluates. -->
+<div class="kpi-grid">
+    <article class="kpi-card">
+        <span class="kpi-label">Registered credits</span>
+        <span class="kpi-value">@Model.CurrentCredits.ToString("0.##")</span>
+        <span class="kpi-hint">current load</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Credit range</span>
+        <span class="kpi-value" style="font-size:1.25rem;">
+            @Model.MinimumCredits.ToString("0.##") &ndash; @Model.MaximumCredits.ToString("0.##")
+        </span>
+        <span class="kpi-hint">
+            @(Model.StudentStatus == "OnProbation"
+                ? "reduced ceiling on probation"
+                : "standard range")
+        </span>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-label">Registered</span>
+        <span class="kpi-value">@Model.CurrentRegistrations.Count</span>
+        <span class="kpi-hint">course(s) this semester</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Academic status</span>
+        <span class="kpi-value" style="font-size:1.15rem;">@Model.StudentStatus</span>
+        <span class="kpi-hint">determines credit ceiling</span>
+    </article>
+</div>
+
+<h2 class="section-heading">My registrations</h2>
+
+<div class="panel">
+    @if (Model.CurrentRegistrations.Count == 0)
+    {
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No courses registered",
+                         "Choose a course from the list below to begin."))" />
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Current registrations</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Course</th>
+                        <th scope="col">Section</th>
+                        <th scope="col">Teacher</th>
+                        <th scope="col" class="text-end">Credits</th>
+                        <th scope="col" class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.CurrentRegistrations)
+                    {
+                        <tr>
+                            <th scope="row" class="fw-semibold" data-label="Code">@item.CourseCode</th>
+                            <td data-label="Course">@item.Title</td>
+                            <td data-label="Section">@item.SectionCode</td>
+                            <td data-label="Teacher">@item.TeacherName</td>
+                            <td class="text-end" data-label="Credits">@item.CreditHours.ToString("0.##")</td>
+                            <td class="text-end text-nowrap" data-label="Actions">
+                                @if (Model.IsDropWindowOpen)
+                                {
+                                    <form asp-action="Drop" method="post" class="d-inline"
+                                          data-confirm="Drop @item.CourseCode? This frees your seat and credit.">
+                                        <input type="hidden" name="registrationId" value="@item.RegistrationId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Drop</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Drop closed</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+<h2 class="section-heading">Available courses</h2>
+
+<div class="panel">
+    @if (Model.AvailableCourses.Count == 0)
+    {
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("Nothing left to register",
+                         "You are enrolled in every available offering."))" />
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Available courses</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Course</th>
+                        <th scope="col">Teacher</th>
+                        <th scope="col" class="text-end">Credits</th>
+                        <th scope="col" class="text-end">Seats</th>
+                        <th scope="col">Eligibility</th>
+                        <th scope="col" class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.AvailableCourses)
+                    {
+                        <tr>
+                            <th scope="row" class="fw-semibold" data-label="Code">@item.CourseCode</th>
+                            <td data-label="Course">
+                                @item.Title
+                                @if (!item.InCurriculum)
+                                {
+                                    <span class="badge-soft ms-1">Elective</span>
+                                }
+                                @if (item.MissingPrerequisites.Count > 0)
+                                {
+                                    <div class="rule-hint">Needs @string.Join(", ", item.MissingPrerequisites)</div>
+                                }
+                            </td>
+                            <td data-label="Teacher">@item.TeacherName</td>
+                            <td class="text-end" data-label="Credits">@item.CreditHours.ToString("0.##")</td>
+                            <td class="text-end" data-label="Seats">@item.SeatsRemaining</td>
+                            <td data-label="Eligibility">
+                                @if (item.Eligibility.CanRegister)
+                                {
+                                    <span class="status-pill status-active">Eligible</span>
+                                    <div class="rule-hint">
+                                        &rarr; @item.Eligibility.ProjectedCredits.ToString("0.##") credits
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="status-pill status-inactive">Blocked</span>
+                                    <ul class="rule-list">
+                                        @foreach (var violation in item.Eligibility.Violations)
+                                        {
+                                            <li>@violation.Message</li>
+                                        }
+                                    </ul>
+                                }
+                                @foreach (var warning in item.Eligibility.Warnings)
+                                {
+                                    <div class="rule-hint">@warning.Message</div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap" data-label="Action">
+                                @if (item.Eligibility.CanRegister && Model.IsRegistrationOpen)
+                                {
+                                    <form asp-action="Register" method="post" class="d-inline">
+                                        <input type="hidden" name="offeringId" value="@item.OfferingId" />
+                                        <button type="submit" class="btn btn-sm btn-primary">Register</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled>
+                                        Unavailable
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

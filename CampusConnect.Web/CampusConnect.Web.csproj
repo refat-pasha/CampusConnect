@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>CampusConnect.Web</RootNamespace>
+    <AssemblyName>CampusConnect.Web</AssemblyName>
+    <UserSecretsId>campusconnect-web-8f2a1c64-9d3b-4e77-a1b2-5c6d7e8f9a01</UserSecretsId>
+    <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CampusConnect.Application\CampusConnect.Application.csproj" />
+    <ProjectReference Include="..\CampusConnect.Infrastructure\CampusConnect.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+
+  <!--
+    EF Core Design is required by the EF CLI because this project is the startup
+    project for "dotnet ef". PrivateAssets="all" is correct for it: the tool only needs
+    the package at design time.
+
+    EF Core SqlServer is the runtime database provider and is also needed by the CLI.
+    It must NOT be marked PrivateAssets="all" — that suppresses it from the published
+    output, so the app builds and runs locally (the Debug build resolves it through
+    Infrastructure) but throws
+      "Could not load file or assembly 'Microsoft.EntityFrameworkCore.SqlServer'"
+    the moment it is published. That is exactly the failure a Docker image hits, because
+    the image is built from publish output.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CampusConnect.Tests" />
+  </ItemGroup>
+
+</Project>

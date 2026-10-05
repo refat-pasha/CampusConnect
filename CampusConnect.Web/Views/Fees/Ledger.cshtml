@@ -1,0 +1,133 @@
+@model CampusConnect.Web.ViewModels.Fees.FeeLedgerViewModel
+@using CampusConnect.Domain.Enums
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Fees</h1>
+        <p class="page-subtitle">Collection and outstanding across every issued fee sheet.</p>
+    </div>
+    <a asp-action="Award" class="btn btn-primary">Award scholarship</a>
+</div>
+
+@if (Model.HasOverdue)
+{
+    <div class="alert alert-warning" role="alert">
+        @Model.Summary.OverdueCount fee sheet(s) are past their due date with money outstanding.
+    </div>
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <span class="stat-label">Billed</span>
+            <span class="stat-value">@Model.Summary.TotalBilled.ToString("N2")</span>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <span class="stat-label">Collected</span>
+            <span class="stat-value">@Model.Summary.TotalCollected.ToString("N2")</span>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <span class="stat-label">Outstanding</span>
+            <span class="stat-value">@Model.Summary.TotalOutstanding.ToString("N2")</span>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-tile">
+            <span class="stat-label">Collection rate</span>
+            <span class="stat-value">@Model.Summary.CollectionRate.ToString("0.#")%</span>
+            <span class="stat-hint">
+                @Model.Summary.StudentCount student(s) · @Model.Summary.SheetCount sheet(s)
+            </span>
+        </div>
+    </div>
+</div>
+<div class="panel">
+    <div class="table-responsive">
+        <table class="table data-table">
+            <caption class="visually-hidden">Fee ledger</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col">Structure</th>
+                    <th scope="col" class="text-end">Total</th>
+                    <th scope="col" class="text-end">Discount</th>
+                    <th scope="col" class="text-end">Paid</th>
+                    <th scope="col" class="text-end">Balance</th>
+                    <th scope="col">Due</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Take payment</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        <th scope="row" data-label="Student">
+                            @row.StudentName
+                            <div class="rule-hint">@row.StudentNumber</div>
+                        </th>
+                        <td data-label="Structure">@row.StructureName</td>
+                        <td class="text-end" data-label="Total">@row.TotalAmount.ToString("N2")</td>
+                        <td class="text-end" data-label="Discount">@row.DiscountAmount.ToString("N2")</td>
+                        <td class="text-end" data-label="Paid">@row.PaidAmount.ToString("N2")</td>
+                        <td class="text-end" data-label="Balance"><strong>@row.BalanceAmount.ToString("N2")</strong></td>
+                        <td data-label="Due">
+                            @row.DueDate.ToString("dd MMM yyyy")
+                            @if (row.IsOverdue)
+                            {
+                                <span class="status-pill status-inactive">Overdue</span>
+                            }
+                        </td>
+                        <td data-label="Status">@row.Status</td>
+                        @* One form per row, and it lives in this cell — so the inputs must be in
+                           here too. The "Form." prefix is required because the action binds a
+                           PaymentFormDto parameter; without it binding drops every field and
+                           the save silently records nothing. *@
+                        <td class="text-end" data-label="Take payment">
+                            @if (row.BalanceAmount > 0 && row.Status != FeeStatus.Cancelled)
+                            {
+                                <form asp-action="RecordPayment" method="post" class="d-flex gap-1 justify-content-end flex-wrap">
+                                    <input type="hidden" name="Form.StudentFeeId" value="@row.StudentFeeId" />
+                                    <input type="hidden" name="Form.PaidOn" value="@DateOnly.FromDateTime(DateTime.Now)" />
+                                    <input type="number" step="0.01" min="0.01" max="@row.BalanceAmount"
+                                           name="Form.Amount" value="@row.BalanceAmount.ToString("0.00")"
+                                           class="form-control form-control-sm"
+                                           style="max-width:6.5rem;"
+                                           aria-label="Payment amount for @row.StudentName" />
+                                    <select name="Form.Method" class="form-select form-select-sm"
+                                            style="max-width:7.5rem;" aria-label="Payment method">
+                                        @foreach (var method in Enum.GetValues<PaymentMethod>())
+                                        {
+                                            <option value="@method">@method</option>
+                                        }
+                                    </select>
+                                    <input type="text" name="Form.Reference" placeholder="ref"
+                                           class="form-control form-control-sm" style="max-width:7rem;"
+                                           maxlength="100" aria-label="Payment reference" />
+                                    <button type="submit" class="btn btn-sm btn-primary">Record</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="rule-hint">Settled</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

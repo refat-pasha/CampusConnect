@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+# A new push supersedes an in-flight run for the same ref, so a burst of commits
+# does not queue five identical builds.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Packages.props') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
+      - name: Restore
+        run: dotnet restore CampusConnect.slnx
+
+      # Warnings are errors in CI even though they are not locally. Nullable
+      # warnings are already escalated by Directory.Build.props; this catches
+      # everything else before it reaches main.
+      - name: Build (warnings as errors)
+        run: dotnet build CampusConnect.slnx -c Release --no-restore -warnaserror
+
+      # test-coverage.ps1 rather than plain `dotnet test`: it enforces the 50%
+      # coverage floor, so coverage cannot silently regress. PowerShell is
+      # preinstalled on ubuntu-latest runners.
+      - name: Test with coverage gate
+        shell: pwsh
+        run: ./test-coverage.ps1 -Threshold 50
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: TestResults/**/coverage.cobertura.xml
+          if-no-files-found: ignore
+
+  # The migration is the one step that can be destructive, so it runs against a
+  # throwaway database rather than anything shared.
+  migrations:
+    name: Migrations apply cleanly
+    runs-on: ubuntu-latest
+
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "CiOnlyPassword!2026"
+          MSSQL_PID: "Developer"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-check "CMD-SHELL /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnlyPassword!2026 -C -Q 'SELECT 1' || exit 1"
+          --health-start-period 30s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Apply all migrations
+        env:
+          ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=CampusConnect;User Id=sa;Password=CiOnlyPassword!2026;TrustServerCertificate=True;Encrypt=False"
+          Jwt__SigningKey: "ci-migration-check-signing-key-32-characters"
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.*
+          dotnet ef database update \
+            --project CampusConnect.Infrastructure \
+            --startup-project CampusConnect.Web
+
+      # A migration that silently changes the model leaves the snapshot and the
+      # migrations disagreeing. `has pending model changes` is the check.
+      - name: Verify no pending model changes
+        env:
+          ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=CampusConnect;User Id=sa;Password=CiOnlyPassword!2026;TrustServerCertificate=True;Encrypt=False"
+          Jwt__SigningKey: "ci-migration-check-signing-key-32-characters"
+        run: |
+          dotnet ef migrations has-pending-model-changes \
+            --project CampusConnect.Infrastructure \
+            --startup-project CampusConnect.Web
+          echo "No pending model changes."

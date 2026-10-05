@@ -1,0 +1,46 @@
+name: Bug report
+description: Something behaves incorrectly
+labels: bug
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as student@campusconnect.test
+        2. Go to /Registration
+        3. Click Register on CSE102
+    validations:
+      required: true
+
+  - type: input
+    id: role
+    attributes:
+      label: Role
+      description: Which account were you signed in as?
+      placeholder: student@campusconnect.test
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: From CampusConnect.Web/logs/ — please redact anything sensitive.
+      render: shell
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: |
+        If this is a security issue, do NOT post it here.
+        Use the private advisory form described in SECURITY.md.

@@ -1,0 +1,93 @@
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-subtitle">University management at a glance</p>
+    </div>
+    <span class="badge-soft">@Model.Phase</span>
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start" role="status">
+    <span aria-hidden="true">ℹ</span>
+    <div>
+        <strong>Phase 1 complete — solution foundation.</strong>
+        Authentication and the academic structure arrive in Phase 2 and Phase 3.
+        Dashboard metrics become live once seed data exists.
+    </div>
+</div>
+
+<!-- KPI tiles: populated by real queries from Phase 12 -->
+<div class="kpi-grid">
+    <article class="kpi-card">
+        <span class="kpi-label">Total Students</span>
+        <span class="kpi-value" data-kpi="students">—</span>
+        <span class="kpi-hint">Seeded in Phase 3</span>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-label">Total Teachers</span>
+        <span class="kpi-value" data-kpi="teachers">—</span>
+        <span class="kpi-hint">Seeded in Phase 3</span>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-label">Active Courses</span>
+        <span class="kpi-value" data-kpi="courses">—</span>
+        <span class="kpi-hint">Seeded in Phase 3</span>
+    </article>
+    <article class="kpi-card">
+        <span class="kpi-label">Active Semesters</span>
+        <span class="kpi-value" data-kpi="semesters">—</span>
+        <span class="kpi-hint">Seeded in Phase 3</span>
+    </article>
+</div>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-7">
+        <section class="panel" aria-labelledby="architecture-heading">
+            <header class="panel-head">
+                <h2 class="panel-title" id="architecture-heading">Architecture</h2>
+            </header>
+            <div class="panel-body">
+                <p class="text-muted mb-3">
+                    Four layers with a strictly inward dependency direction. The Domain project
+                    references no framework at all.
+                </p>
+                <ul class="layer-list">
+                    <li><span class="layer-badge layer-web">Web</span> MVC, Web API, SignalR host</li>
+                    <li><span class="layer-badge layer-app">Application</span> Services, rule engines, DTOs, validators</li>
+                    <li><span class="layer-badge layer-domain">Domain</span> Entities, enums, exceptions — zero dependencies</li>
+                    <li><span class="layer-badge layer-infra">Infrastructure</span> EF Core, repositories, Identity, file storage</li>
+                </ul>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        <section class="panel" aria-labelledby="modules-heading">
+            <header class="panel-head">
+                <h2 class="panel-title" id="modules-heading">Modules</h2>
+            </header>
+            <div class="panel-body">
+                <ul class="module-list">
+                    <li>Identity &amp; Access</li>
+                    <li>Academic Structure</li>
+                    <li>Course Catalog</li>
+                    <li>People</li>
+                    <li>Enrollment</li>
+                    <li>Scheduling</li>
+                    <li>Attendance</li>
+                    <li>Assessment</li>
+                    <li>Examinations</li>
+                    <li>Results &amp; Grading</li>
+                    <li>Finance</li>
+                    <li>Communication</li>
+                    <li>Study Materials</li>
+                    <li>Analytics &amp; Audit</li>
+                </ul>
+            </div>
+        </section>
+    </div>
+</div>

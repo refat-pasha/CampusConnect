@@ -1,0 +1,123 @@
+@model CampusConnect.Web.ViewModels.Exams.ExamFormViewModel
+@using CampusConnect.Domain.Enums
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.Form.Id is null ? "Schedule exam" : "Edit exam")</h1>
+        <p class="page-subtitle">
+            A room or invigilator already booked at the same time will be rejected.
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back</a>
+</div>
+
+<div class="panel">
+    <div class="panel-body">
+        <form asp-action="Save" method="post" class="needs-validation" novalidate>
+            <input type="hidden" asp-for="Form.Id" />
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.OfferingId" class="form-label"></label>
+                    <select asp-for="Form.OfferingId"
+                            asp-items="@(Model.Options.Offerings.Select(o => new SelectListItem
+                            {
+                                Value = o.Id.ToString(),
+                                Text = $"{o.CourseCode} · Section {o.SectionCode}"
+                            }))"
+                            class="form-select" required>
+                        <option value="">Choose a section…</option>
+                    </select>
+                    <span asp-validation-for="Form.OfferingId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.Title" class="form-label"></label>
+                    <input asp-for="Form.Title" class="form-control" autofocus required maxlength="200" />
+                    <span asp-validation-for="Form.Title" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.ExamType" class="form-label"></label>
+                    <select asp-for="Form.ExamType" asp-items="@(Html.GetEnumSelectList<ExamType>())"
+                            class="form-select"></select>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.StartsAt" class="form-label"></label>
+                    <input asp-for="Form.StartsAt" type="datetime-local" class="form-control" required />
+                    <span asp-validation-for="Form.StartsAt" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.EndsAt" class="form-label"></label>
+                    <input asp-for="Form.EndsAt" type="datetime-local" class="form-control" required />
+                    <span asp-validation-for="Form.EndsAt" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.ClassroomId" class="form-label"></label>
+                    <select asp-for="Form.ClassroomId"
+                            asp-items="@(Model.Options.Rooms.Select(r => new SelectListItem
+                            {
+                                Value = r.Id.ToString(),
+                                Text = $"{r.Code} · seats {r.Capacity}"
+                            }))"
+                            class="form-select">
+                        <option value="">Not allocated</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.InvigilatorId" class="form-label"></label>
+                    <select asp-for="Form.InvigilatorId"
+                            asp-items="@(Model.Options.Invigilators.Select(t => new SelectListItem
+                            {
+                                Value = t.Id.ToString(),
+                                Text = t.Name
+                            }))"
+                            class="form-select">
+                        <option value="">Not assigned</option>
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.Status" class="form-label"></label>
+                    <select asp-for="Form.Status" asp-items="@(Html.GetEnumSelectList<ExamStatus>())"
+                            class="form-select"></select>
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        <input asp-for="Form.RequiresAttendanceEligibility" class="form-check-input" />
+                        <label asp-for="Form.RequiresAttendanceEligibility" class="form-check-label"></label>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Form.Notes" class="form-label"></label>
+                    <textarea asp-for="Form.Notes" class="form-control" rows="2" maxlength="500"></textarea>
+                </div>
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save exam</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

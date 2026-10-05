@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="CampusConnect.Application/CampusConnect.Application.csproj" />
+  <Project Path="CampusConnect.Domain/CampusConnect.Domain.csproj" />
+  <Project Path="CampusConnect.Infrastructure/CampusConnect.Infrastructure.csproj" />
+  <Project Path="CampusConnect.Tests/CampusConnect.Tests.csproj" />
+  <Project Path="CampusConnect.Web/CampusConnect.Web.csproj" />
+</Solution>

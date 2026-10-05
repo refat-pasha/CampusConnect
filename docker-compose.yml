@@ -1,0 +1,77 @@
+# CampusConnect — app + SQL Server.
+#
+#   docker compose up --build
+#   open http://localhost:8080   (Swagger at /swagger)
+#
+# No secret is written into this file. Every credential below is a development
+# default that is overridden by a .env file, and .env is git-ignored. See
+# docs/DEPLOYMENT.md for the production checklist.
+
+name: campusconnect
+
+services:
+  # ---- database ------------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: campusconnect-sql
+    environment:
+      # SQL Server requires a strong SA password; the value here is a placeholder
+      # that .env overrides.
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}"
+      MSSQL_PID: "Developer"
+    ports:
+      # Exposed for SSMS and for `dotnet ef`. Remove this mapping in production so
+      # the database is not reachable from outside the compose network.
+      - "${SQL_PORT:-1433}:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      # The app waits for this. Without a real readiness probe the app races the
+      # database on first boot and the migration step fails intermittently.
+      # $$ escapes to a literal $ so the shell, not compose, expands the password.
+      test: "CMD-SHELL /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  # ---- application ---------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: campusconnect-app
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_HTTP_PORTS: "8080"
+
+      # Double underscore maps onto ConfigurationStrings__DefaultConnection.
+      ConnectionStrings__DefaultConnection: >-
+        Server=sqlserver,1433;Database=CampusConnect;
+        User Id=sa;Password=${MSSQL_SA_PASSWORD};
+        TrustServerCertificate=True;Encrypt=False
+
+      # Both are required and neither has a default. The app logs a clear error
+      # rather than falling back to a hardcoded secret.
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}"
+
+      # Opt-ins added in Phase 17. The app only applies migrations and seeds when
+      # explicitly asked, so a Production deployment never does either by accident.
+      Startup__ApplyMigrations: "true"
+      SeedOptions__Enabled: "${SEED_DEMO_DATA:-false}"
+      SeedOptions__DemoPassword: "${SEED_DEMO_PASSWORD:-}"
+    volumes:
+      # Uploads survive a container replacement instead of being lost with the layer.
+      - app-storage:/app/storage
+    restart: unless-stopped
+
+volumes:
+  mssql-data:
+  app-storage:

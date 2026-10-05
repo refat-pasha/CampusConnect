@@ -1,0 +1,105 @@
+@model CampusConnect.Web.ViewModels.Scheduling.ScheduleFormViewModel
+@{
+    // Taken from the model, not the query string: the Edit link supplies the id as a route
+    // value. A null id here is what tells the service to insert rather than update.
+    var editingId = Model.ScheduleId?.ToString();
+    var isEdit = Model.ScheduleId is not null;
+    ViewData["Title"] = isEdit ? "Edit class slot" : "Add class slot";
+}
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(isEdit ? "Edit class slot" : "Add class slot")</h1>
+        <p class="page-subtitle">
+            Conflicts are checked before anything is saved, so two classes can never claim the
+            same teacher, room or time.
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to timetable</a>
+</div>
+
+<div class="panel">
+    <div class="panel-body">
+        @* asp-action targets this controller; the id travels in the query string so that
+           Check and Save both know whether they are creating or editing. *@
+        <form asp-action="Check" asp-route-id="@editingId" method="post" class="needs-validation" novalidate>
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.OfferingId" class="form-label"></label>
+                    <select asp-for="Form.OfferingId" asp-items="@(Model.Offerings.Select(o => new SelectListItem
+                        {
+                            Value = o.Id.ToString(),
+                            Text = $"{o.CourseCode} · Section {o.SectionCode} · {o.TeacherName} · seats {o.Capacity}"
+                        }))"
+                            class="form-select" required>
+                        <option value="">Choose an offering…</option>
+                    </select>
+                    <span asp-validation-for="Form.OfferingId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.ClassroomId" class="form-label"></label>
+                    <select asp-for="Form.ClassroomId" asp-items="@(Model.Classrooms.Select(c => new SelectListItem
+                        {
+                            Value = c.Id.ToString(),
+                            Text = $"{c.Code} · {c.Building} {c.RoomNumber} · seats {c.Capacity} · {c.RoomType}"
+                        }))"
+                            class="form-select" required>
+                        <option value="">Choose a classroom…</option>
+                    </select>
+                    <span asp-validation-for="Form.ClassroomId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.DayOfWeek" class="form-label"></label>
+                    <select asp-for="Form.DayOfWeek" asp-items="@(Html.GetEnumSelectList<DayOfWeek>())"
+                            class="form-select" required></select>
+                    <span asp-validation-for="Form.DayOfWeek" class="text-danger small"></span>
+                </div>
+
+                <div class="col-6 col-md-4">
+                    <label asp-for="Form.StartTime" class="form-label"></label>
+                    <input asp-for="Form.StartTime" type="time" step="300" class="form-control" required />
+                    <span asp-validation-for="Form.StartTime" class="text-danger small"></span>
+                </div>
+
+                <div class="col-6 col-md-4">
+                    <label asp-for="Form.EndTime" class="form-label"></label>
+                    <input asp-for="Form.EndTime" type="time" step="300" class="form-control" required />
+                    <span asp-validation-for="Form.EndTime" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        <input asp-for="Form.IsActive" class="form-check-input" />
+                        <label asp-for="Form.IsActive" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary">Check conflicts</button>
+                <button type="submit" class="btn btn-primary"
+                        formaction="@Url.Action("Save", "Schedules", new { id = Model.ScheduleId })">
+                    @(isEdit ? "Save changes" : "Create slot")
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

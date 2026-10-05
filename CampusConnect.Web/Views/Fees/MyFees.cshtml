@@ -1,0 +1,190 @@
+@model CampusConnect.Application.DTOs.Fees.StudentFeePageDto
+@using CampusConnect.Domain.Enums
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">My fees</h1>
+        <p class="page-subtitle">
+            @(string.IsNullOrWhiteSpace(Model.StudentNumber)
+                ? "Your billing history."
+                : $"{Model.StudentName} · {Model.StudentNumber}")
+        </p>
+    </div>
+</div>
+
+@if (Model.HasOverdue)
+{
+    <div class="alert alert-warning" role="alert">
+        One or more of your fee sheets is past its due date. Please settle the outstanding
+        balance to avoid a registration hold.
+    </div>
+}
+
+@if (Model.Sheets.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No fee sheets",
+                         "You have not been issued any fees yet. They appear here once the finance office bills your registration."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3">
+            <div class="stat-tile">
+                <span class="stat-label">Outstanding</span>
+                <span class="stat-value">@Model.TotalOwed.ToString("N2")</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-tile">
+                <span class="stat-label">Paid</span>
+                <span class="stat-value">@Model.TotalPaid.ToString("N2")</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-tile">
+                <span class="stat-label">Discounted</span>
+                <span class="stat-value">@Model.TotalDiscounted.ToString("N2")</span>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="stat-tile">
+                <span class="stat-label">Sheets</span>
+                <span class="stat-value">@Model.Sheets.Count</span>
+            </div>
+        </div>
+    </div>
+    @foreach (var sheet in Model.Sheets)
+    {
+        <div class="panel mb-3">
+            <div class="panel-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>@sheet.StructureName</strong>
+                    <div class="rule-hint">
+                        @sheet.AcademicYear · due @sheet.DueDate.ToString("dd MMM yyyy")
+                        @if (sheet.IsOverdue)
+                        {
+                            <text> · @sheet.DaysOverdue day(s) overdue</text>
+                        }
+                    </div>
+                </div>
+                <span class="status-pill @(sheet.Status switch
+                {
+                    FeeStatus.Paid => "status-active",
+                    FeeStatus.PartiallyPaid => "status-warning",
+                    FeeStatus.Waived => "status-active",
+                    FeeStatus.Cancelled => "status-inactive",
+                    _ => sheet.IsOverdue ? "status-inactive" : ""
+                })">@sheet.Status</span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table data-table">
+                    <caption class="visually-hidden">Breakdown for @sheet.StructureName</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Item</th>
+                            <th scope="col">Category</th>
+                            <th scope="col" class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in sheet.Lines)
+                        {
+                            <tr>
+                                <th scope="row" data-label="Item">
+                                    @line.Name
+                                    <div class="rule-hint">@line.Code@(line.IsOptional ? " · optional" : "")</div>
+                                </th>
+                                <td data-label="Category">@line.Category</td>
+                                <td class="text-end" data-label="Amount">@line.Amount.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row" colspan="2">Total</th>
+                            <td class="text-end">@sheet.TotalAmount.ToString("N2")</td>
+                        </tr>
+                        @if (sheet.DiscountAmount > 0)
+                        {
+                            <tr>
+                                <th scope="row" colspan="2">Scholarship discount</th>
+                                <td class="text-end">−@sheet.DiscountAmount.ToString("N2")</td>
+                            </tr>
+                        }
+                        <tr>
+                            <th scope="row" colspan="2">Paid</th>
+                            <td class="text-end">−@sheet.PaidAmount.ToString("N2")</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" colspan="2"><strong>Balance</strong></th>
+                            <td class="text-end"><strong>@sheet.BalanceAmount.ToString("N2")</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            @if (sheet.Payments.Count > 0)
+            {
+                <div class="panel-body">
+                    <h2 class="section-title">Payments</h2>
+                    <div class="table-responsive">
+                        <table class="table data-table">
+                            <caption class="visually-hidden">Payments received</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Receipt</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Method</th>
+                                    <th scope="col">Reference</th>
+                                    <th scope="col" class="text-end">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var payment in sheet.Payments)
+                                {
+                                    <tr>
+                                        <th scope="row" data-label="Receipt"><code>@payment.ReceiptNumber</code></th>
+                                        <td data-label="Date">@payment.PaidOn.ToString("dd MMM yyyy")</td>
+                                        <td data-label="Method">@payment.Method</td>
+                                        <td data-label="Reference">@(payment.Reference ?? "—")</td>
+                                        <td class="text-end" data-label="Amount">@payment.Amount.ToString("N2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
+            @if (sheet.Scholarships.Count > 0)
+            {
+                <div class="panel-body">
+                    <h2 class="section-title">Scholarships</h2>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var award in sheet.Scholarships)
+                        {
+                            <li class="d-flex justify-content-between gap-2">
+                                <span>@award.ScholarshipName</span>
+                                <span>@award.AwardedAmount.ToString("N2")</span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+</div>
+    }
+}

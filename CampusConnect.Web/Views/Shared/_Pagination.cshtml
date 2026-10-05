@@ -1,0 +1,39 @@
+﻿@model CampusConnect.Web.ViewModels.Academics.ListViewModelBase
+@{
+    // Shows a window of pages around the current one instead of every page number.
+    var start = Math.Max(1, Model.PageNumber - 2);
+    var end = Math.Min(Model.TotalPages, Model.PageNumber + 2);
+    var action = ViewContext.RouteData.Values["action"] as string ?? "Index";
+}
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="pagination-bar" aria-label="Pagination">
+        <span class="page-info">
+            Page @Model.PageNumber of @Model.TotalPages · @Model.TotalCount record(s)
+        </span>
+
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : "")">
+                <a class="page-link"
+                   href="@Url.Action(action, new { page = Model.PageNumber - 1, search = Model.Search, active = Model.ActiveOnly })"
+                   aria-label="Previous page">‹</a>
+            </li>
+
+            @for (var pageNumber = start; pageNumber <= end; pageNumber++)
+            {
+                <li class="page-item @(pageNumber == Model.PageNumber ? "active" : "")">
+                    <a class="page-link"
+                       href="@Url.Action(action, new { page = pageNumber, search = Model.Search, active = Model.ActiveOnly })"
+                       aria-current="@(pageNumber == Model.PageNumber ? "page" : null)">@pageNumber</a>
+                </li>
+            }
+
+            <li class="page-item @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")">
+                <a class="page-link"
+                   href="@Url.Action(action, new { page = Model.PageNumber + 1, search = Model.Search, active = Model.ActiveOnly })"
+                   aria-label="Next page">›</a>
+            </li>
+        </ul>
+    </nav>
+}

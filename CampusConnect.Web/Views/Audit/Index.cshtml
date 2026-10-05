@@ -1,0 +1,219 @@
+@model AuditListViewModel
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Audit log</h1>
+        <p class="page-subtitle">
+            Every recorded change to a business record. Rows are written by the same transaction
+            that made the change, so a rollback removes its audit row too.
+        </p>
+    </div>
+
+    <div class="page-actions">
+        @* The export reuses the current filters, so the controller rebuilds them from the same
+           query string. It is a GET because it changes nothing server-side. *@
+        <a class="btn btn-outline-secondary btn-sm"
+           asp-controller="Audit"
+           asp-action="ExportCsv"
+           asp-route-search="@Model.Search"
+           asp-route-entity="@Model.EntityName"
+           asp-route-correlation="@Model.CorrelationId">
+            Export CSV
+        </a>
+    </div>
+</div>
+
+<form method="get" asp-controller="Audit" asp-action="Index" class="filter-bar">
+    <div class="filter-field">
+        <label for="search" class="form-label">Search</label>
+        <input type="search" id="search" name="search" class="form-control form-control-sm"
+               value="@Model.Search" placeholder="Actor, entity, summary or correlation id" />
+    </div>
+
+    <div class="filter-field">
+        <label for="entity" class="form-label">Entity</label>
+        <input type="text" id="entity" name="entity" class="form-control form-control-sm"
+               value="@Model.EntityName" placeholder="e.g. Department" />
+    </div>
+
+    <div class="filter-field">
+        <label for="correlation" class="form-label">Correlation id</label>
+        <input type="text" id="correlation" name="correlation" class="form-control form-control-sm"
+               value="@Model.CorrelationId" placeholder="From the error page or logs" />
+    </div>
+
+    <div class="filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+        <a class="btn btn-link btn-sm" asp-controller="Audit" asp-action="Index">Clear</a>
+    </div>
+</form>
+
+@* Action chips. Counts are computed ignoring the action filter, so every action keeps showing
+   its total even while one is selected. *@
+@if (Model.Counts.Count > 0)
+{
+    <div class="chip-row">
+        @foreach (var count in Model.Counts)
+        {
+            var isActive = Model.ActiveActions.Contains(count.Action);
+
+            <a class="chip @(isActive ? "chip-active" : null)"
+               asp-controller="Audit"
+               asp-action="Index"
+               asp-route-search="@Model.Search"
+               asp-route-entity="@Model.EntityName"
+               asp-route-correlation="@Model.CorrelationId"
+               asp-route-action="@(isActive ? null : count.Action.ToString())">
+                @count.Action <span class="chip-count">@count.Count</span>
+            </a>
+        }
+    </div>
+}
+@if (Model.Items.Count == 0)
+{
+    <partial name="_EmptyState"
+             model="@(new EmptyStateViewModel(
+                 Model.IsFiltered ? "No matching entries" : "No activity recorded yet",
+                 Model.IsFiltered
+                     ? "No audit rows match these filters. Try clearing the action filter or searching for something else."
+                     : "Changes appear here as soon as records are created, edited or deleted."))" />
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table audit-table">
+            <thead>
+                <tr>
+                    <th scope="col">When (UTC)</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Entity</th>
+                    <th scope="col">Actor</th>
+                    <th scope="col">IP</th>
+                    <th scope="col">Detail</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Items)
+                {
+                    <tr>
+                        <td class="audit-when">
+                            <time datetime="@row.OccurredAt.ToString("O")">
+                                @row.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")
+                            </time>
+                        </td>
+
+                        <td>
+                            <span class="audit-action action-@row.Action.ToString().ToLowerInvariant()">
+                                @row.Action
+                            </span>
+                        </td>
+
+                        <td>
+                            <span class="audit-entity">@row.EntityName</span>
+                            @if (Model.EntityName is null)
+                            {
+                                <a class="audit-entity-link"
+                                   asp-controller="Audit"
+                                   asp-action="Index"
+                                   asp-route-entity="@row.EntityName"
+                                   asp-route-search="@Model.Search">filter</a>
+                            }
+                        </td>
+
+                        <td>@(row.ActorName ?? "(system)")</td>
+
+                        <td class="audit-ip">@row.IpAddress</td>
+
+                        <td class="audit-detail">
+                            @row.Summary
+                            @if (!string.IsNullOrWhiteSpace(row.ChangedFields))
+                            {
+                                <span class="audit-fields">@row.ChangedFields</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(row.CorrelationId))
+                            {
+                                <a class="audit-correlation"
+                                   asp-controller="Audit"
+                                   asp-action="Index"
+                                   asp-route-correlation="@row.CorrelationId"
+                                   title="Show every change from this request">@row.CorrelationId</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+@if (Model.TotalPages > 1)
+    {
+        <nav class="pagination-bar" aria-label="Pagination">
+            <span class="page-info">
+                Page @Model.PageNumber of @Model.TotalPages · @Model.TotalCount record(s)
+            </span>
+
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : null)">
+                    <a class="page-link"
+                       asp-controller="Audit" asp-action="Index"
+                       asp-route-page="@(Model.PageNumber - 1)"
+                       asp-route-search="@Model.Search"
+                       asp-route-entity="@Model.EntityName"
+                       asp-route-correlation="@Model.CorrelationId"
+                       aria-label="Previous page">‹</a>
+                </li>
+
+                @* The loop variable is "pageNumber", not "page": "page" is a reserved Razor directive and
+                   using it here produced compile errors. *@
+                @for (var pageNumber = Math.Max(1, Model.PageNumber - 2);
+                     pageNumber <= Math.Min(Model.TotalPages, Model.PageNumber + 2);
+                     pageNumber++)
+                {
+                    <li class="page-item @(pageNumber == Model.PageNumber ? "active" : null)">
+                        <a class="page-link"
+                           asp-controller="Audit" asp-action="Index"
+                           asp-route-page="@pageNumber"
+                           asp-route-search="@Model.Search"
+                           asp-route-entity="@Model.EntityName"
+                           asp-route-correlation="@Model.CorrelationId"
+                           aria-current="@(pageNumber == Model.PageNumber ? "page" : null)">@pageNumber</a>
+                    </li>
+                }
+
+                <li class="page-item @(Model.PageNumber >= Model.TotalPages ? "disabled" : null)">
+                    <a class="page-link"
+                       asp-controller="Audit" asp-action="Index"
+                       asp-route-page="@(Model.PageNumber + 1)"
+                       asp-route-search="@Model.Search"
+                       asp-route-entity="@Model.EntityName"
+                       asp-route-correlation="@Model.CorrelationId"
+                       aria-label="Next page">›</a>
+                </li>
+            </ul>
+        </nav>
+    }
+
+    @* Retention is destructive and irreversible: a POST behind antiforgery, with a typed
+       confirmation and a floor enforced server-side. Shown only to SuperAdmin, matching the
+       policy on the action — the view check is presentation only, not the gate. *@
+    @if (User.IsInRole(AppRoles.SuperAdmin))
+    {
+        <section class="danger-zone">
+            <h2 class="section-title">Retention</h2>
+            <p class="text-muted">
+                Permanently deletes audit rows older than the window below. This cannot be undone,
+                and the purge itself is recorded in the trail.
+            </p>
+
+            <form method="post" asp-controller="Audit" asp-action="Purge"
+                  onsubmit="return confirm('Delete audit rows permanently? This cannot be undone.');">
+                <div class="filter-field">
+                    <label for="days" class="form-label">Keep the most recent (days)</label>
+                    <input type="number" id="days" name="days" value="365" min="30" max="3650"
+                           class="form-control form-control-sm" />
+                </div>
+
+                <button type="submit" class="btn btn-outline-danger btn-sm">Purge old entries</button>
+            </form>
+        </section>
+    }
+}

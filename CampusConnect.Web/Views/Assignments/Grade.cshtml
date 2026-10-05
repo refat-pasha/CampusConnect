@@ -1,0 +1,145 @@
+@model CampusConnect.Application.DTOs.Assignments.AssignmentGradingDto
+@using CampusConnect.Domain.Enums
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Grade submissions</h1>
+        <p class="page-subtitle">
+            @Model.Assignment.CourseCode · Section @Model.Assignment.SectionCode ·
+            @Model.Assignment.Title
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back</a>
+</div>
+
+<div class="kpi-grid">
+    <article class="kpi-card">
+        <span class="kpi-label">Submitted</span>
+        <span class="kpi-value">@Model.Rows.Count(r => r.Status != SubmissionStatus.NotSubmitted)</span>
+        <span class="kpi-hint">of @Model.Rows.Count registered</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Graded</span>
+        <span class="kpi-value">@Model.GradedCount</span>
+        <span class="kpi-hint">still to mark: @Model.PendingCount</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Class average</span>
+        <span class="kpi-value">
+            @(Model.AveragePercentage is { } avg ? $"{avg:0.##}%" : "—")
+        </span>
+        <span class="kpi-hint">graded submissions only</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Maximum marks</span>
+        <span class="kpi-value">@Model.Assignment.MaxMarks.ToString("0.##")</span>
+        <span class="kpi-hint">due @Model.Assignment.DueAt.ToString("dd MMM yyyy")</span>
+    </article>
+</div>
+@if (Model.Rows.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("Nobody registered",
+                         "This section has no active registrations to grade."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Submissions to grade</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="text-end">Marks</th>
+                        <th scope="col">Feedback</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        var isSubmittable = row.Status != SubmissionStatus.NotSubmitted;
+
+                        <tr>
+                            <th scope="row" data-label="Student">
+                                @row.StudentName
+                                <div class="rule-hint">@row.StudentNumber</div>
+                            </th>
+                            <td data-label="Status">
+                                @switch (row.Status)
+                                {
+                                    case SubmissionStatus.NotSubmitted:
+                                        <span class="status-pill status-inactive">Not submitted</span>
+                                        break;
+                                    case SubmissionStatus.Submitted:
+                                        <span class="status-pill status-active">Submitted</span>
+                                        break;
+                                    case SubmissionStatus.Late:
+                                        <span class="status-pill status-warning">Late</span>
+                                        break;
+                                    default:
+                                        <span class="status-pill status-active">Graded</span>
+                                        break;
+                                }
+
+                                @if (row.SubmittedAt is not null)
+                                {
+                                    <div class="rule-hint">
+                                        @row.SubmittedAt.Value.ToString("dd MMM HH:mm") · @row.OriginalFileName
+                                    </div>
+                                }
+                            </td>
+                            <td data-label="Marks">
+                                @if (isSubmittable)
+                                {
+                                    @* Marks and feedback share one form per row, so saving
+                                       feedback can never wipe a mark already awarded. *@
+                                    <form asp-action="RecordGrade" method="post"
+                                          asp-route-assignmentId="@Model.Assignment.Id"
+                                          asp-route-submissionId="@row.SubmissionId"
+                                          class="text-end">
+                                        <input type="number" name="marksAwarded" step="0.5" min="0"
+                                               max="@Model.Assignment.MaxMarks"
+                                               value="@(row.MarksAwarded?.ToString("0.##") ?? "")"
+                                               class="form-control form-control-sm d-inline-block"
+                                               style="max-width:6rem;"
+                                               aria-label="Marks for @row.StudentName" required />
+                                        <input type="text" name="feedback" maxlength="2000"
+                                               value="@row.Feedback"
+                                               class="form-control form-control-sm d-inline-block mt-1"
+                                               placeholder="Optional feedback"
+                                               aria-label="Feedback for @row.StudentName" />
+                                        <button type="submit" class="btn btn-sm btn-primary mt-1">
+                                            Save
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="rule-hint">Nothing submitted.</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

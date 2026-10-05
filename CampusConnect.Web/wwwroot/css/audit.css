@@ -1,0 +1,199 @@
+/* Audit log viewer (Phase 13). Reuses the site-wide custom properties from site.css. */
+
+.page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.1rem;
+}
+
+.page-title {
+    font-size: 1.5rem;
+    font-weight: 650;
+    margin: 0;
+}
+
+.page-subtitle {
+    color: var(--cc-muted);
+    font-size: 0.9rem;
+    margin: 0.35rem 0 0;
+    max-width: 62ch;
+}
+
+.filter-bar {
+    display: flex;
+    gap: 0.85rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius);
+    padding: 1rem 1.1rem;
+    margin-bottom: 1rem;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    /* Grows so the search box uses spare width instead of leaving a ragged gap. */
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.filter-field .form-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--cc-muted);
+    margin-bottom: 0.25rem;
+}
+
+.filter-actions {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--cc-border);
+    border-radius: 999px;
+    background: var(--cc-surface);
+    color: var(--cc-text);
+    font-size: 0.82rem;
+    text-decoration: none;
+}
+
+.chip:hover {
+    border-color: var(--cc-primary);
+}
+
+.chip-active {
+    background: var(--cc-primary);
+    border-color: var(--cc-primary);
+    color: #fff;
+}
+
+.chip-count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+    font-size: 0.78rem;
+}
+
+.table-wrap {
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius);
+    overflow-x: auto;
+}
+
+.audit-table {
+    margin: 0;
+    font-size: 0.86rem;
+}
+
+/* Tabular figures so timestamps line up down the column and can be compared at a glance. */
+.audit-when {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--cc-muted);
+}
+
+.audit-ip {
+    white-space: nowrap;
+    color: var(--cc-muted);
+    font-size: 0.82rem;
+}
+
+.audit-entity {
+    font-weight: 560;
+}
+
+.audit-entity-link {
+    margin-left: 0.4rem;
+    font-size: 0.78rem;
+}
+
+.audit-action {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    background: #eef1f8;
+    color: var(--cc-muted);
+    white-space: nowrap;
+}
+
+/* Tinted rather than solid so the text keeps its contrast ratio on a light table. */
+.action-created { background: rgba(26, 157, 107, 0.12); color: #14724d; }
+.action-updated { background: rgba(47, 91, 234, 0.1); color: #24409c; }
+.action-deleted,
+.action-harddeleted { background: rgba(214, 69, 69, 0.12); color: #a53434; }
+.action-exported { background: rgba(139, 92, 246, 0.12); color: #6035b8; }
+.action-login { background: rgba(16, 185, 129, 0.12); color: #0f7a52; }
+.action-loginfailed { background: rgba(217, 131, 36, 0.14); color: #96591a; }
+
+.audit-detail {
+    min-width: 260px;
+}
+
+.audit-fields {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.74rem;
+    color: var(--cc-muted);
+    margin-top: 0.2rem;
+}
+
+.audit-correlation {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    margin-top: 0.2rem;
+    overflow-wrap: anywhere;
+}
+
+.danger-zone {
+    margin-top: 2rem;
+    padding: 1.1rem 1.25rem;
+    background: var(--cc-surface);
+    border: 1px solid rgba(214, 69, 69, 0.35);
+    border-radius: var(--cc-radius);
+}
+
+.section-title {
+    font-size: 1rem;
+    font-weight: 620;
+    margin: 0 0 0.4rem;
+}
+
+@media (max-width: 768px) {
+    .page-head {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .filter-field {
+        flex: 1 1 auto;
+    }
+}

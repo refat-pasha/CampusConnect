@@ -1,0 +1,83 @@
+@model CampusConnect.Application.DTOs.Attendance.CourseAttendanceReportDto
+@using CampusConnect.Domain.Enums
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Attendance report</h1>
+        <p class="page-subtitle">
+            @Model.CourseCode · Section @Model.SectionCode ·
+            @Model.SessionsHeld session(s) held
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">All sections</a>
+</div>
+
+@if (Model.Students.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No students registered",
+                         "This section has no active registrations to report on."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Per-student attendance</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col" class="text-end">Held</th>
+                        <th scope="col" class="text-end">Attended</th>
+                        <th scope="col" class="text-end">Longest absence run</th>
+                        <th scope="col">Attendance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var student in Model.Students)
+                    {
+                        <tr>
+                            <th scope="row" data-label="Student">
+                                @student.StudentName
+                                <div class="rule-hint">@student.StudentNumber</div>
+                            </th>
+                            <td class="text-end" data-label="Held">@student.Held</td>
+                            <td class="text-end" data-label="Attended">@student.Attended</td>
+                            <td class="text-end" data-label="Streak">
+                                @student.LongestAbsenceStreak
+                            </td>
+                            <td data-label="Attendance">
+                                @switch (student.Standing)
+                                {
+                                    case AttendanceStanding.Safe:
+                                        <span class="status-pill status-active">
+                                            @student.Percentage.ToString("0.##")%
+                                        </span>
+                                        break;
+                                    case AttendanceStanding.AtRisk:
+                                        <span class="status-pill status-warning">
+                                            @student.Percentage.ToString("0.##")%
+                                        </span>
+                                        break;
+                                    case AttendanceStanding.Critical:
+                                        <span class="status-pill status-inactive">
+                                            @student.Percentage.ToString("0.##")%
+                                        </span>
+                                        break;
+                                    default:
+                                        <span class="status-pill">No data</span>
+                                        break;
+                                }
+                                <div class="rule-hint">@student.Message</div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

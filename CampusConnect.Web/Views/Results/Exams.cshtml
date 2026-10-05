@@ -1,0 +1,94 @@
+@model CampusConnect.Application.DTOs.Exams.StudentExamListDto
+@using CampusConnect.Domain.Enums
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Exam timetable</h1>
+        <p class="page-subtitle">Published exams for your registered courses.</p>
+    </div>
+</div>
+
+@if (Model.Exams.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No exams scheduled",
+                         "Exams appear here once your teacher publishes them."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="kpi-grid">
+        <article class="kpi-card">
+            <span class="kpi-label">Upcoming</span>
+            <span class="kpi-value">@Model.UpcomingCount</span>
+            <span class="kpi-hint">scheduled exam(s)</span>
+        </article>
+
+        <article class="kpi-card">
+            <span class="kpi-label">Total exams</span>
+            <span class="kpi-value">@Model.Exams.Count</span>
+            <span class="kpi-hint">this semester</span>
+        </article>
+
+        <article class="kpi-card">
+            <span class="kpi-label">Ineligible</span>
+            <span class="kpi-value">@Model.IneligibleCount</span>
+            <span class="kpi-hint">attendance requirement</span>
+        </article>
+    </div>
+
+    <div class="panel">
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Scheduled exams</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Exam</th>
+                        <th scope="col">Course</th>
+                        <th scope="col">Date and time</th>
+                        <th scope="col">Room</th>
+                        <th scope="col">Eligibility</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var exam in Model.Exams)
+                    {
+                        <tr>
+                            <th scope="row" data-label="Exam">
+                                @exam.Title
+                                <div class="rule-hint">@exam.ExamType</div>
+                            </th>
+                            <td data-label="Course">
+                                @exam.CourseCode
+                                <div class="rule-hint">Section @exam.SectionCode</div>
+                            </td>
+                            <td data-label="When">
+                                @exam.TimeRange
+                            </td>
+                            <td data-label="Room">@(exam.ClassroomCode ?? "To be announced")</td>
+                            <td data-label="Eligibility">
+                                @if (exam.IsEligible)
+                                {
+                                    <span class="status-pill status-active">Eligible</span>
+                                }
+                                else
+                                {
+                                    <span class="status-pill status-inactive">Not eligible</span>
+                                    <div class="rule-hint">@exam.EligibilityMessage</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

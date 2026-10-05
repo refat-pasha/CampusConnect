@@ -1,0 +1,65 @@
+## Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+.vs/
+
+## IDE
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+
+## User-specific and secret files
+*.user
+secrets.json
+.env
+.env.*
+## Uploaded files and logs (never commit user data)
+storage/
+logs/
+*.log
+**/logs/
+**/storage/
+appsettings.Development.json
+appsettings.Production.json
+!.env.example
+
+## Uploaded files and logs (never commit user data)
+storage/
+logs/
+*.log
+
+## Tooling
+TestResults/
+coverage/
+*.coverage
+*.trx
+BenchmarkDotNet.Artifacts/
+
+# Coverage output from coverlet.runsettings
+TestResults/
+coverage.cobertura.xml
+coverage-run.log
+
+## Tooling scratch and local agent output
+.playwright-mcp/
+.cline/
+*.tmp
+*.bak
+## OS
+.DS_Store
+Thumbs.db
+
+## Secrets — never commit a real one
+# .env holds the database password and JWT signing key. Only .env.example is tracked.
+.env
+.env.*
+!.env.example
+
+## IDE / database local files
+*.mdf
+*.ldf

@@ -1,0 +1,83 @@
+@model CampusConnect.Web.ViewModels.Fees.ScholarshipAwardViewModel
+@using CampusConnect.Domain.Enums
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Award scholarship</h1>
+        <p class="page-subtitle">
+            Awaiver reduces a student's outstanding balance. It is recorded as a discount on the
+            fee sheet, never as a refund.
+        </p>
+    </div>
+    <a asp-action="Ledger" class="btn btn-outline-secondary">Back to ledger</a>
+</div>
+
+@if (Model.Students.Count == 0 || Model.Scholarships.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel(
+                         "Nothing to award",
+                         Model.Students.Count == 0
+                             ? "No student currently has an outstanding balance."
+                             : "No active scholarship is configured."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="panel-body">
+            @* The "Form." prefix matches the action's ScholarshipAwardFormDto parameter. *@
+            <form asp-action="Award" method="post" class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Form_StudentId">Student</label>
+                    <select class="form-select" id="Form_StudentId" name="Form.StudentId" required>
+                        @foreach (var student in Model.Students)
+                        {
+                            <option value="@student.StudentId">
+                                @student.StudentNumber — @student.StudentName
+                                (outstanding @student.BalanceAmount.ToString("N2"))
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Form_ScholarshipId">Scholarship</label>
+                    <select class="form-select" id="Form_ScholarshipId" name="Form.ScholarshipId" required>
+                        @foreach (var scholarship in Model.Scholarships)
+                        {
+                            <option value="@scholarship.Id">
+                                @scholarship.Name
+                                (@(scholarship.Type switch
+                                {
+                                    ScholarshipType.Amount => scholarship.Amount.ToString("N2"),
+                                    ScholarshipType.TuitionPercentage => $"{scholarship.Percentage:0.#}% of tuition",
+                                    _ => "full waiver"
+                                }))
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="Form_Notes">Notes</label>
+                    <textarea class="form-control" id="Form_Notes" name="Form.Notes" rows="2"
+                              maxlength="500" placeholder="optional — recorded on the award"></textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">Award scholarship</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
