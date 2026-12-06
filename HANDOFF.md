@@ -21,11 +21,17 @@ detail; this file is the operating manual.
 
 | Check | Result |
 |---|---|
-| `dotnet build CampusConnect.slnx` | 0 errors |
-| `dotnet test` with **no environment variables set** | **399 / 399 passing** |
+| `dotnet build CampusConnect.slnx` | 0 errors, 0 warnings |
+| `dotnet test` with **no environment variables set** | **407 / 407 passing** |
+| CI on `main` (GitHub Actions) | **green** — build with warnings-as-errors, coverage gate, and migrations applied to a real SQL Server container |
 | Database | All 11 migrations apply to `.\SQLEXPRESS`; seeders populate 43 tables |
 | Pages | Every screen returns 200 for all five demo roles (see "Smoke test" below) |
 | PDF export | Transcript and fee statement return valid `%PDF` documents |
+
+The repo is public at <https://github.com/refat-pasha/CampusConnect>, branch `main`. The state
+before the hardening pass is preserved as both a branch and a tag named
+`pre-hardening-2026-10-05` (it is an unrelated history, which is why `main` was replaced rather
+than merged).
 
 ## First commands to run in a new session
 
@@ -143,3 +149,4 @@ Each of these was a real bug that failed *silently* — green page, wrong data, 
 - **Docker is not installed on this machine**, so `docker compose up` remains unverified
   locally. The Dockerfile's publish step and the published app *were* verified natively.
 - **`ExamSeat` is modelled but unused** — per-student seating allocation is not implemented.
+

@@ -256,9 +256,18 @@ no secrets in the image or repository.
 
 **Status (done):** all five artefacts exist. Verified natively — `dotnet publish` succeeds, the
 published app starts in Production, applies all migrations and serves `/health`, both opt-in
-switches behave, and no secret appears in the publish output. **Docker itself is not installed on
-this machine, so `docker compose up` and CI have not actually been run here**; treat the first
-compose bring-up as the outstanding check.
+switches behave, and no secret appears in the publish output.
+
+**CI is now genuinely green** (run `47688569178`, both jobs): build with warnings as errors, the
+coverage gate, and the migrations job applying all 11 migrations to a real SQL Server container
+plus the `has-pending-model-changes` check. That job had never executed before — its service
+container used a flag that does not exist (`--health-check`), so it failed during container init
+on every push since Phase 17, including the October run. Two further defects only became visible
+once it could run: the readiness check depended on an image-specific `sqlcmd` path, and the
+migration step had no restore or build ahead of it.
+
+**Still unverified:** `docker compose up` itself, because Docker is not installed on this
+machine. The compose bring-up remains the outstanding check.
 
 ---
 

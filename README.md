@@ -3,9 +3,9 @@
 > Production-style, portfolio-grade full-stack ERP for university administration,
 > built with ASP.NET Core MVC + Web API, EF Core and SQL Server.
 
-**Status:** Phases 0–18 complete, plus a hardening pass. 399 tests passing, 58.6% coverage
-(CI floor: 50%), 43 tables across 7 roles, containerised with SQL Server. Known gaps are listed
-under [Known limitations](#known-limitations) rather than omitted.
+**Status:** Phases 0–18 complete, plus a hardening pass. 407 tests passing, 58.6% coverage
+(CI floor: 50%), 43 tables across 7 roles, containerised with SQL Server, **CI green on `main`**.
+Known gaps are listed under [Known limitations](#known-limitations) rather than omitted.
 
 **Start here:** [Quick start](#quick-start) to run it, [Demo accounts](#demo-accounts) to log in,
 [Notable engineering decisions](#notable-engineering-decisions) for what this codebase is actually
@@ -290,7 +290,7 @@ Stated rather than buried:
 ## Testing
 
 ```bash
-dotnet test                                    # 399 tests
+dotnet test                                    # 407 tests
 .\test-coverage.ps1                            # with coverage + threshold gate
 ```
 
@@ -857,3 +857,4 @@ Sign in at `/Account/Login` with the email and that password. Full permission de
 > still gives you something to assign real accounts to without creating demo users. Without a
 > demo password you get roles and reference data but **no users** — see
 > [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+

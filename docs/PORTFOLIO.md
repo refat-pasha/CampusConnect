@@ -12,7 +12,7 @@ bottom for the commands that produce them.
 ## 1. One-line pitch
 
 > A production-style university ERP in ASP.NET Core 10 — 7 roles, 43 tables, 17 controllers,
-> 399 tests, containerised with SQL Server, where the interesting part is not the CRUD but the
+> 407 tests, containerised with SQL Server, where the interesting part is not the CRUD but the
 > quiet correctness bugs found and fixed along the way.
 
 ## 2. CV bullets
@@ -22,7 +22,7 @@ bottom for the commands that produce them.
 - Built a full-stack university ERP in **ASP.NET Core 10 / EF Core / SQL Server**, covering
   registration, timetabling, attendance, grading, fees and audit across **7 authorization roles**
   and **43 tables**, with a REST API, SignalR notifications and a containerised deployment.
-- Wrote **399 automated tests** (58.6% coverage, enforced by a CI gate) that caught silent
+- Wrote **407 automated tests** (58.6% coverage, enforced by a CI gate) that caught silent
   data-loss defects including a mark-entry grid that discarded every edit while still reporting
   "Marks saved".
 - Hardened security deliberately: soft-delete enforcement via EF interceptors, MIME-signature
@@ -36,7 +36,7 @@ bottom for the commands that produce them.
 - Implemented a role- and claim-based authorization model over 7 roles, with
   `CrudServiceBase<TEntity, TDto, TFormDto>` collapsing seven near-identical service classes into
   one reusable base.
-- Wrote **399 xUnit tests** across 32 files — unit tests for every rule engine, plus integration
+- Wrote **407 xUnit tests** across 32 files — unit tests for every rule engine, plus integration
   tests via `WebApplicationFactory` — at **58.6% coverage** with a CI-enforced 50% floor.
 - Found and fixed silent data-loss bugs that manual testing missed, e.g. per-row HTML forms
   discarding grid edits, and change-tracker-unaware fee recalculation returning stale totals.
@@ -51,7 +51,7 @@ bottom for the commands that produce them.
 
 | Metric | Value | How it was obtained |
 |---|---|---|
-| Tests | 399 passing, 0 skipped | `dotnet test` |
+| Tests | 407 passing, 0 skipped | `dotnet test` |
 | Coverage | 58.6% (gate: 50%) | `test-coverage.ps1 -Threshold 50` |
 | Tables | 43 | Applied migrations |
 | Entities | 27 | `CampusConnect.Domain/Entities` |
@@ -67,7 +67,7 @@ Each of these is a real defect that shipped and was caught — the strongest mat
 
 1. **"A green test suite missed a fatal publish bug."** `Microsoft.EntityFrameworkCore.SqlServer`
    was marked `PrivateAssets="all"`, so the provider was excluded from *published* output. Debug
-   runs resolved it through another project, so all 399 tests passed while the container image
+   runs resolved it through another project, so all 407 tests passed while the container image
    crashed on startup. Found only by publishing and running the output.
    *Lesson:* local `dotnet run` and `dotnet publish` are not the same program.
 
@@ -131,14 +131,14 @@ Each of these is a real defect that shipped and was caught — the strongest mat
 > • An exam-eligibility rule that was **thoroughly unit-tested and permanently unreachable** — it
 >   depended on a stub method still returning an empty list.
 >
-> • A **fatal publish bug invisible to all 399 passing tests**: an EF Core package marked
+> • A **fatal publish bug invisible to all 407 passing tests**: an EF Core package marked
 >   `PrivateAssets="all"` meant the SQL Server provider never made it into the published output.
 >   Debug runs resolved it through another project; the container image died on startup.
 >
 > What I took from it: *the happy path proves nothing.* Every one of those bugs produced a
 > **successful-looking** result — a green page, a green test run, a green build.
 >
-> 399 tests, 58.6% coverage with a CI-enforced floor, a security checklist that names what it
+> 407 tests, 58.6% coverage with a CI-enforced floor, a security checklist that names what it
 > doesn't protect, and a README that documents the known limitations instead of hiding them.
 >
 > Repo and write-up in the comments. `#dotnet` `#aspnetcore` `#efcore` `#sqlserver`
@@ -153,7 +153,7 @@ Each of these is a real defect that shipped and was caught — the strongest mat
 | 4 | Domain model | 1:00 | 27 entities, 43 tables, ER diagram |
 | 5 | Authorization | 1:00 | 7 roles, claims-based, ownership from claims not URLs |
 | 6 | **Bugs found** | 3:00 | The three strongest: forms, registration, publish — this is the slide they remember |
-| 7 | Testing | 1:00 | 399 tests, coverage gate, what testing does *not* catch |
+| 7 | Testing | 1:00 | 407 tests, coverage gate, what testing does *not* catch |
 | 8 | Security | 1:00 | Signature-based uploads, audit trail, what is *not* covered |
 | 9 | Deployment | 0:45 | Docker, Compose, CI; migrations opt-in |
 | 10 | Honest limitations | 0:45 | What's incomplete and why — credibility, not weakness |
@@ -175,8 +175,8 @@ Docker is not installed on my machine, so `docker compose up` is the one step I 
 I verified the Dockerfile's build step natively instead — which is how I found the publish bug — and
 documented the gap rather than claiming it works.
 
-**"399 tests but 58.6% coverage — is that meaningful?"**
-Coverage measures execution, not correctness. I'd rather have 399 tests that each caught a real bug
+**"407 tests but 58.6% coverage — is that meaningful?"**
+Coverage measures execution, not correctness. I'd rather have 407 tests that each caught a real bug
 than a coverage number. The bugs in slide 6 were all found by targeted tests, not by chasing
 percentages.
 
@@ -197,7 +197,7 @@ default rather than something each service must remember.
 Every figure above is reproducible:
 
 ```powershell
-dotnet test                                        # 399 passed, 0 failed
+dotnet test                                        # 407 passed, 0 failed
 .\test-coverage.ps1 -Threshold 50                  # 58.6%
 (Get-ChildItem CampusConnect.Domain -Recurse -Filter *.cs | ? DirectoryName -match Entities).Count   # 27
 (Get-ChildItem CampusConnect.Infrastructure\Data\Migrations -Filter *.cs | ? Name -notmatch 'Designer$|Snapshot$').Count  # 23
@@ -206,4 +206,6 @@ dotnet test                                        # 399 passed, 0 failed
 
 Demo accounts, roles and the seeding behaviour are documented in
 [README.md](../README.md#demo-accounts) and [DEPLOYMENT.md](DEPLOYMENT.md).
+
+
 
