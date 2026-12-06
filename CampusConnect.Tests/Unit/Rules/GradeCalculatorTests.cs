@@ -72,6 +72,29 @@ public class GradeCalculatorTests
     }
 
     [Fact]
+    public void Resolve_BelowTheLowestBandFloor_ShouldNotBeAwardTheTopGrade()
+    {
+        // A scale whose lowest band starts above zero leaves low marks unmatched. The old
+        // fallback returned the *highest* band for anything unmatched, so on this scale a
+        // student scoring 10% was recorded as A+ / 4.00 and no fail could be entered at all.
+        var scale = new List<GradeBandRule>
+        {
+            new("A+", 80m, 101m, 4.00m, true),
+            new("A", 70m, 80m, 3.75m, true),
+            new("F", 40m, 70m, 0.00m, false)
+        };
+
+        var below = GradeCalculator.Resolve(10m, scale)!;
+
+        below.Letter.Should().Be("F");
+        below.IsPass.Should().BeFalse("a mark under the lowest band must not pass");
+
+        // The top end still needs its fallback: a scale whose top band excludes 100 must not
+        // fail a student who scored full marks. That was the reason the fallback existed.
+        GradeCalculator.Resolve(100m, scale)!.Letter.Should().Be("A+");
+    }
+
+    [Fact]
     public void Resolve_ForTopBand_ShouldAssignTheHighestGrade()
     {
         GradeCalculator.Resolve(100m, Scale)!.Letter.Should().Be("A+");

@@ -158,6 +158,32 @@ public class FeeBalanceCalculatorTests
     }
 
     [Fact]
+    public void EvaluateScholarship_ShouldCapAtTheUnpaidRemainder_NotTheUndiscountedTotal()
+    {
+        // 50,000 sheet, nothing discounted, 20,000 already paid: only 30,000 is still owed.
+        // Capping at total - discounted (50,000) let a 40,000 bursary through in full, and the
+        // 10,000 excess was swallowed by the zero floor on the balance — the sheet read as
+        // fully Paid and the institution owed the student money with no record of it.
+        var (award, violations) = FeeBalanceCalculator.EvaluateScholarship(
+            ScholarshipType.Amount, 40_000m, 0m, null, 40_000m, 50_000m,
+            alreadyDiscounted: 0m, alreadyPaid: 20_000m);
+
+        violations.Should().BeEmpty();
+        award.Should().Be(30_000m, "a bursary cannot discount money the student has already paid");
+    }
+
+    [Fact]
+    public void EvaluateScholarship_WhenEverythingIsAlreadyPaid_ShouldReject()
+    {
+        var (award, violations) = FeeBalanceCalculator.EvaluateScholarship(
+            ScholarshipType.Amount, 5_000m, 0m, null, 40_000m, 50_000m,
+            alreadyDiscounted: 0m, alreadyPaid: 50_000m);
+
+        award.Should().Be(0m);
+        violations.Should().ContainSingle(v => v.Code == FeeRuleCodes.NothingOutstanding);
+    }
+
+    [Fact]
     public void EvaluateScholarship_WhenFullyDiscounted_ShouldReject()
     {
         var (award, violations) = FeeBalanceCalculator.EvaluateScholarship(

@@ -128,7 +128,7 @@ public abstract class CrudServiceBase<TEntity, TDto, TFormDto> : ICrudService<TD
         await Repository.AddAsync(entity, cancellationToken);
         await UnitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<TDto>.Success(MapToDto(entity));
+        return Result<TDto>.Success(await ReloadAsync(entity.Id, entity, cancellationToken));
     }
 
     public virtual async Task<Result<TDto>> UpdateAsync(
@@ -149,7 +149,27 @@ public abstract class CrudServiceBase<TEntity, TDto, TFormDto> : ICrudService<TD
         Repository.Update(entity);
         await UnitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<TDto>.Success(MapToDto(entity));
+        return Result<TDto>.Success(await ReloadAsync(entity.Id, entity, cancellationToken));
+    }
+
+    /// <summary>
+    /// Re-reads a just-saved row through the SQL projection so the returned DTO carries real
+    /// related names and counts.
+    /// <para>
+    /// <see cref="MapToDto"/> cannot do this: the entity was loaded without its navigations, so
+    /// <c>Department?.Name</c> is null and <c>Students.Count</c> is 0 — the same failure the read
+    /// paths had. The web forms only read the name out of the result, which is why this went
+    /// unnoticed, but <c>POST /api/students</c> returned a body with blank program, batch and
+    /// department names, and a client refreshing its row from that response blanked the columns.
+    /// </para>
+    /// </summary>
+    private async Task<TDto> ReloadAsync(Guid id, TEntity fallback, CancellationToken cancellationToken)
+    {
+        var saved = await Repository.ToListAsync(
+            ProjectToDto(Repository.ListQueryable().Where(e => e.Id == id)),
+            cancellationToken);
+
+        return saved.Count > 0 ? saved[0] : MapToDto(fallback);
     }
 
     /// <summary>

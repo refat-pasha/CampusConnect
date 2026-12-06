@@ -262,23 +262,30 @@ public sealed class DashboardRepository(AppDbContext db) : IDashboardRepository
             cancellationToken);
 
         // Discounts are folded in so a scholarship reduces what the tile claims is owed.
-        var feeSheet = await db.StudentFees
+        //
+        // Loaded as rows and summed here rather than aggregated in SQL. The previous version
+        // grouped by the sheet's own Id — which makes every group exactly one sheet — and then
+        // took FirstOrDefaultAsync, so the tile reported the balance of one arbitrary sheet
+        // instead of the student's total. A student with a settled first-year sheet and current
+        // arrears saw "0.00" and believed they owed nothing.
+        //
+        // The row count is bounded by how many fee sheets one student has, so materialising
+        // them costs nothing and keeps the per-sheet zero floor identical to
+        // FeeBalanceCalculator and the fee page.
+        var feeSheets = await db.StudentFees
             .AsNoTracking()
             .Where(f => f.StudentId == studentId && f.Status != FeeStatus.Cancelled)
-            .GroupBy(f => f.Id)
-            .Select(g => new
-            {
-                Total = g.Sum(f => f.TotalAmount),
-                Discount = g.Sum(f => f.DiscountAmount),
-                Paid = g.Sum(f => f.PaidAmount)
-            })
-            .FirstOrDefaultAsync(cancellationToken);
+            .Select(f => new { f.TotalAmount, f.DiscountAmount, f.PaidAmount })
+            .ToListAsync(cancellationToken);
 
-        var balance = Math.Max(0m, (feeSheet?.Total ?? 0m) - (feeSheet?.Discount ?? 0m) - (feeSheet?.Paid ?? 0m));
+        var balance = feeSheets.Sum(f =>
+            Math.Max(0m, f.TotalAmount - f.DiscountAmount - f.PaidAmount));
+
+        var feePaid = feeSheets.Sum(f => f.PaidAmount);
 
         return new StudentTotals(
             credits, cgpa.CurrentCgpa, courses, held, present, late,
-            pendingAssignments, balance, feeSheet?.Paid ?? 0m);
+            pendingAssignments, balance, feePaid);
     }
     public async Task<IReadOnlyList<ChartPoint>> GetStudentAttendanceByCourseAsync(
         Guid studentId,

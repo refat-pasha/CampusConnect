@@ -176,7 +176,14 @@ public sealed class FeeRepository(AppDbContext db) : IFeeRepository
                 PaidAmount = f.PaidAmount,
                 // Balance is computed rather than stored, so the ledger can never show an
                 // amount that disagrees with the three figures it is derived from.
-                BalanceAmount = f.TotalAmount - f.DiscountAmount - f.PaidAmount,
+                //
+                // Floored per sheet, like every other money surface (FeeBalanceCalculator,
+                // the student fee page, the dashboard). Unfloored, an over-covered sheet —
+                // a bursary larger than the unpaid remainder — printed a negative balance here
+                // while the student's own page showed 0.00 for the same sheet.
+                BalanceAmount = f.TotalAmount - f.DiscountAmount - f.PaidAmount < 0
+                    ? 0
+                    : f.TotalAmount - f.DiscountAmount - f.PaidAmount,
                 DueDate = f.DueDate,
                 Status = f.Status,
                 IsOverdue = f.TotalAmount - f.DiscountAmount - f.PaidAmount > 0 && f.DueDate < today
@@ -197,8 +204,14 @@ public sealed class FeeRepository(AppDbContext db) : IFeeRepository
             TotalBilled = await active.SumAsync(f => f.TotalAmount, cancellationToken),
             TotalDiscounted = await active.SumAsync(f => f.DiscountAmount, cancellationToken),
             TotalCollected = await active.SumAsync(f => f.PaidAmount, cancellationToken),
-            TotalOutstanding = await active
-                .SumAsync(f => f.TotalAmount - f.DiscountAmount - f.PaidAmount, cancellationToken),
+            // Floored per sheet, matching the ledger rows above. Summing the raw expression
+            // let every over-covered sheet reduce the institution's total outstanding, so the
+            // headline figure was lower than the sum of the rows it claims to summarise.
+            TotalOutstanding = await active.SumAsync(
+                f => f.TotalAmount - f.DiscountAmount - f.PaidAmount < 0
+                    ? 0
+                    : f.TotalAmount - f.DiscountAmount - f.PaidAmount,
+                cancellationToken),
             OverdueCount = await active
                 .CountAsync(f => f.TotalAmount - f.DiscountAmount - f.PaidAmount > 0 && f.DueDate < today,
                     cancellationToken)

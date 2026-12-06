@@ -75,7 +75,18 @@ public sealed class StudentFeePageDto
 
     public IReadOnlyList<StudentFeeDto> Sheets { get; init; } = [];
 
+    /// <summary>Total billed across every sheet, before discounts and payments.</summary>
+    public decimal TotalBilled { get; init; }
+
+    /// <summary>
+    /// Outstanding balance across every sheet, floored at zero per sheet.
+    /// <para>
+    /// Deliberately named for what it is: the amount still owed, which is <em>not</em>
+    /// <c>TotalBilled − TotalDiscounted − TotalPaid</c> once any sheet is over-covered.
+    /// </para>
+    /// </summary>
     public decimal TotalOwed { get; init; }
+
     public decimal TotalPaid { get; init; }
     public decimal TotalDiscounted { get; init; }
 

@@ -175,7 +175,17 @@ public static class FeeBalanceCalculator
         return Math.Round(award, 2, MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>Validates a proposed award, returning the amount that would be applied.</summary>
+    /// <summary>
+    /// Validates a proposed award, returning the amount that would be applied.
+    /// <para>
+    /// <paramref name="alreadyPaid"/> participates in the cap and must not be omitted. Capping
+    /// at <c>total − alreadyDiscounted</c> alone lets an award exceed what the student still
+    /// owes: on a 50,000 sheet with 20,000 already paid, a 40,000 bursary passed the old check
+    /// and was applied in full. The balance floors at zero, so the 10,000 over-coverage simply
+    /// vanished — no credit record, no refund, and the sheet read as fully Paid while the
+    /// institution owed the student money.
+    /// </para>
+    /// </summary>
     public static (decimal Award, IReadOnlyList<Error> Violations) EvaluateScholarship(
         ScholarshipType type,
         decimal amount,
@@ -183,7 +193,8 @@ public static class FeeBalanceCalculator
         decimal? maxAward,
         decimal tuitionPortion,
         decimal total,
-        decimal alreadyDiscounted)
+        decimal alreadyDiscounted,
+        decimal alreadyPaid = 0m)
     {
         var violations = new List<Error>();
 
@@ -196,9 +207,10 @@ public static class FeeBalanceCalculator
             return (0m, violations);
         }
 
-        // A bursary cannot discount past what is left, or the balance would go negative and the
-        // waiver would appear to have created a refund.
-        var remaining = Math.Max(0m, total - alreadyDiscounted);
+        // A bursary cannot discount past what is still unpaid, or the balance would go negative
+        // and the waiver would appear to have created a refund. Anything already paid has left
+        // the outstanding amount, so it reduces the headroom exactly as a discount does.
+        var remaining = Math.Max(0m, total - alreadyDiscounted - alreadyPaid);
 
         if (remaining <= 0m)
         {

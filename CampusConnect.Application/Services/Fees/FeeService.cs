@@ -69,6 +69,7 @@ public sealed class FeeService(
             StudentNumber = sheets[0].StudentNumber,
             StudentName = sheets[0].StudentName,
             Sheets = sheets,
+            TotalBilled = sheets.Sum(s => s.TotalAmount),
             TotalOwed = sheets.Sum(s => s.BalanceAmount),
             TotalPaid = sheets.Sum(s => s.PaidAmount),
             TotalDiscounted = sheets.Sum(s => s.DiscountAmount)
@@ -208,7 +209,11 @@ public sealed class FeeService(
             scholarship.MaxAward,
             tuitionPortion,
             sheet.TotalAmount,
-            sheet.DiscountAmount);
+            sheet.DiscountAmount,
+            // Passed so the cap is the unpaid remainder rather than the undiscounted total.
+            // Without it a bursary could exceed what the student still owes and the excess was
+            // silently swallowed by the zero floor on the balance.
+            sheet.PaidAmount);
 
         if (violations.Count > 0)
         {

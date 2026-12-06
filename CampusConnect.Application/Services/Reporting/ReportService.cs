@@ -112,17 +112,18 @@ public sealed class ReportService(
             return null;
         }
 
-        // The page DTO exposes the three components of a balance, not the billed total:
-        // balance = billed − discount − paid, so billed is reconstructed from them.
-        // Treating TotalOwed as "billed" and subtracting the payments again produced a
-        // statement that read "billed 0.00 / outstanding −52,700.00" for a fully paid sheet.
-        var billed = page.TotalOwed + page.TotalDiscounted + page.TotalPaid;
-
+        // Billed comes from the DTO, not from arithmetic on the balance.
+        //
+        // The page's TotalOwed is the sum of per-sheet balances, each floored at zero, so
+        // reconstructing billed as owed + discounted + paid only works while nothing is
+        // over-covered. On a 50,000 sheet carrying a 40,000 bursary and 20,000 paid, that
+        // reconstruction printed "Total billed 60,000.00" in the summary while the per-sheet
+        // section below it printed "Billed 50,000.00" — the statement contradicted itself.
         var summary = new List<PdfField>
         {
             new("Student", page.StudentName),
             new("Student number", page.StudentNumber),
-            new("Total billed", billed.ToString("N2")),
+            new("Total billed", page.TotalBilled.ToString("N2")),
             new("Total discounted", page.TotalDiscounted.ToString("N2")),
             new("Total paid", page.TotalPaid.ToString("N2")),
             new("Outstanding", page.TotalOwed.ToString("N2")),

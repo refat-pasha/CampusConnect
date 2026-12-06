@@ -108,11 +108,24 @@ public static class GradeCalculator
             }
         }
 
-        // A scale whose top band excludes 100 (a data-entry slip) must not silently fail a
-        // student who scored full marks, so the highest band is the fallback.
-        var highest = bands.OrderByDescending(b => b.MinPercentage).First();
+        // Unmatched marks fall back by direction, not always to the top band.
+        //
+        // The original fallback existed so a scale whose top band excludes 100 (a data-entry
+        // slip) would not fail a student who scored full marks. But it was applied to every
+        // unmatched mark, including marks below the lowest band's floor — so on a scale whose
+        // lowest band started at 40, a student scoring 0-39% was recorded with the *highest*
+        // letter and grade point, and the fail could not be entered at all.
+        var ordered = bands.OrderByDescending(b => b.MinPercentage).ToList();
+        var top = ordered[0];
 
-        return new GradeOutcome(highest.Letter, highest.GradePoint, highest.IsPass, rounded);
+        if (rounded >= top.MinPercentage)
+        {
+            return new GradeOutcome(top.Letter, top.GradePoint, top.IsPass, rounded);
+        }
+
+        var bottom = ordered[^1];
+
+        return new GradeOutcome(bottom.Letter, bottom.GradePoint, bottom.IsPass, rounded);
     }
 
     /// <summary>
