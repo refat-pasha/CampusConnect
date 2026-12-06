@@ -54,6 +54,32 @@ public sealed class SemesterService : CrudServiceBase<Semester, SemesterDto, Sem
         RegistrationOpenNow = entity.IsRegistrationOpenOn(_clock.Today)
     };
 
+    /// <summary>
+    /// Projects in SQL. The DTO carries <c>OfferingCount</c>, which is a child count, and the
+    /// registration-window flag is computed from the caller's clock.
+    /// </summary>
+    protected override IQueryable<SemesterDto> ProjectToDto(IQueryable<Semester> query)
+        => query.Select(s => new SemesterDto
+        {
+            Id = s.Id,
+            Name = s.Name,
+            Code = s.Code,
+            AcademicYear = s.AcademicYear,
+            Term = s.Term.ToString(),
+            StartDate = s.StartDate,
+            EndDate = s.EndDate,
+            RegistrationStart = s.RegistrationStart,
+            RegistrationEnd = s.RegistrationEnd,
+            DropStart = s.DropStart,
+            DropEnd = s.DropEnd,
+            ExamStart = s.ExamStart,
+            ExamEnd = s.ExamEnd,
+            IsRegistrationOpen = s.IsRegistrationOpen,
+            IsCurrent = s.IsCurrent,
+            IsActive = s.IsActive,
+            OfferingCount = s.Offerings.Count
+        });
+
     protected override void MapToEntity(SemesterFormDto form, Semester entity)
         => MapToEntity(form, entity, isNew: true);
 

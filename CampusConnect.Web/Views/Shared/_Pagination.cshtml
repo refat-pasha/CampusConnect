@@ -1,9 +1,22 @@
-﻿@model CampusConnect.Web.ViewModels.Academics.ListViewModelBase
+@model CampusConnect.Web.ViewModels.Academics.ListViewModelBase
 @{
     // Shows a window of pages around the current one instead of every page number.
     var start = Math.Max(1, Model.PageNumber - 2);
     var end = Math.Min(Model.TotalPages, Model.PageNumber + 2);
     var action = ViewContext.RouteData.Values["action"] as string ?? "Index";
+
+    // Every active filter has to survive a page change, otherwise paging silently resets the
+    // search box and the department filter back to their defaults. The department value was
+    // previously dropped here, so paging the course list showed every department's courses.
+    var departmentId = ViewContext.HttpContext.Request.Query["department"].ToString();
+
+    object RouteFor(int pageNumber) => new
+    {
+        page = pageNumber,
+        search = Model.Search,
+        active = Model.ActiveOnly ? "true" : null,
+        department = string.IsNullOrWhiteSpace(departmentId) ? null : departmentId
+    };
 }
 
 @if (Model.TotalPages > 1)
@@ -15,23 +28,20 @@
 
         <ul class="pagination pagination-sm mb-0">
             <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : "")">
-                <a class="page-link"
-                   href="@Url.Action(action, new { page = Model.PageNumber - 1, search = Model.Search, active = Model.ActiveOnly })"
+                <a class="page-link" href="@Url.Action(action, RouteFor(Model.PageNumber - 1))"
                    aria-label="Previous page">‹</a>
             </li>
 
             @for (var pageNumber = start; pageNumber <= end; pageNumber++)
             {
                 <li class="page-item @(pageNumber == Model.PageNumber ? "active" : "")">
-                    <a class="page-link"
-                       href="@Url.Action(action, new { page = pageNumber, search = Model.Search, active = Model.ActiveOnly })"
+                    <a class="page-link" href="@Url.Action(action, RouteFor(pageNumber))"
                        aria-current="@(pageNumber == Model.PageNumber ? "page" : null)">@pageNumber</a>
                 </li>
             }
 
             <li class="page-item @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")">
-                <a class="page-link"
-                   href="@Url.Action(action, new { page = Model.PageNumber + 1, search = Model.Search, active = Model.ActiveOnly })"
+                <a class="page-link" href="@Url.Action(action, RouteFor(Model.PageNumber + 1))"
                    aria-label="Next page">›</a>
             </li>
         </ul>

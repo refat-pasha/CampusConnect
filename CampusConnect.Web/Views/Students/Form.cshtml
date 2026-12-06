@@ -1,0 +1,160 @@
+@model StudentFormViewModel
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.Id is null ? "New student" : "Edit student")</h1>
+        <p class="page-subtitle">
+            The program list narrows to the chosen department, and batches to the chosen program.
+        </p>
+    </div>
+</div>
+
+<form asp-action="Save" method="post" class="panel panel-body" novalidate>
+    <input type="hidden" asp-for="Id" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+    <h2 class="form-section-title">Identity</h2>
+    <div class="row g-3">
+        <div class="col-12 col-md-4">
+            <label asp-for="StudentNumber" class="form-label"></label>
+            <input asp-for="StudentNumber" class="form-control" autofocus required placeholder="2026-0001" />
+            <span asp-validation-for="StudentNumber" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-4">
+            <label asp-for="FirstName" class="form-label"></label>
+            <input asp-for="FirstName" class="form-control" required />
+            <span asp-validation-for="FirstName" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-4">
+            <label asp-for="LastName" class="form-label"></label>
+            <input asp-for="LastName" class="form-control" required />
+            <span asp-validation-for="LastName" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" type="email" />
+            <span asp-validation-for="Email" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="Phone" class="form-label"></label>
+            <input asp-for="Phone" class="form-control" />
+            <span asp-validation-for="Phone" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="DateOfBirth" class="form-label"></label>
+            <input asp-for="DateOfBirth" class="form-control" type="date" />
+            <span asp-validation-for="DateOfBirth" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="Gender" class="form-label">Gender</label>
+            <select asp-for="Gender" class="form-select"
+                    asp-items="Html.GetEnumSelectList<CampusConnect.Domain.Enums.Gender>()"></select>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="Nationality" class="form-label"></label>
+            <input asp-for="Nationality" class="form-control" placeholder="Bangladeshi" />
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="BloodGroup" class="form-label"></label>
+            <input asp-for="BloodGroup" class="form-control" placeholder="O+" />
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="GuardianName" class="form-label"></label>
+            <input asp-for="GuardianName" class="form-control" />
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="GuardianPhone" class="form-label"></label>
+            <input asp-for="GuardianPhone" class="form-control" />
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="PermanentAddress" class="form-label"></label>
+            <input asp-for="PermanentAddress" class="form-control" />
+        </div>
+    </div>
+
+    <hr class="form-divider" />
+
+    <h2 class="form-section-title">Academic placement</h2>
+    <div class="row g-3">
+        <div class="col-12 col-md-4">
+            <label asp-for="DepartmentId" class="form-label">Department</label>
+            <select asp-for="DepartmentId" class="form-select" required data-dependent="program"
+                    data-target="#ProgramId">
+                <option value="">Select a department…</option>
+                @foreach (var option in Model.Lookups.Departments)
+                {
+                    <option value="@option.Value" selected="@(Model.DepartmentId == option.Value)">
+                        @option.Text
+                    </option>
+                }
+            </select>
+            <span asp-validation-for="DepartmentId" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label asp-for="ProgramId" class="form-label">Program</label>
+            <select asp-for="ProgramId" id="ProgramId" class="form-select" required data-dependent="batch"
+                    data-target="#BatchId">
+                <option value="">Select a program…</option>
+                @foreach (var option in Model.Lookups.Programs)
+                {
+                    <option value="@option.Value" data-parent="@option.ParentId"
+                            selected="@(Model.ProgramId == option.Value)">
+                        @option.Text
+                    </option>
+                }
+            </select>
+            <span asp-validation-for="ProgramId" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label asp-for="BatchId" class="form-label">Batch</label>
+            <select asp-for="BatchId" id="BatchId" class="form-select" required>
+                <option value="">Select a batch…</option>
+                @foreach (var option in Model.Lookups.Batches)
+                {
+                    <option value="@option.Value" data-parent="@option.ParentId"
+                            selected="@(Model.BatchId == option.Value)">
+                        @option.Text
+                    </option>
+                }
+            </select>
+            <span asp-validation-for="BatchId" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="AdmissionDate" class="form-label"></label>
+            <input asp-for="AdmissionDate" class="form-control" type="date" required />
+            <span asp-validation-for="AdmissionDate" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3 d-flex align-items-end">
+            <div class="form-check">
+                <input asp-for="IsActive" class="form-check-input" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save student</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/dependent-select.js" asp-append-version="true"></script>
+}

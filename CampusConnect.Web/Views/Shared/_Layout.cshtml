@@ -1,4 +1,15 @@
-﻿@inject IWebHostEnvironment HostEnvironment
+@inject IWebHostEnvironment HostEnvironment
+@{
+    // Marks the nav link for the section being viewed. Resolved once here rather than
+    // repeated inline for every link.
+    string IsActive(string controller)
+        => string.Equals(
+            ViewContext.RouteData.Values["controller"]?.ToString(),
+            controller,
+            StringComparison.OrdinalIgnoreCase)
+            ? "active"
+            : string.Empty;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -37,7 +48,7 @@
                         <span class="nav-icon" aria-hidden="true">▦</span> Dashboard
                     </a>
 
-                    <span class="nav-section">Phase 2 · Authenticated</span>
+                    <span class="nav-section">Account</span>
 
                     <a class="nav-link" asp-controller="Account" asp-action="ChangePassword">
                         <span class="nav-icon" aria-hidden="true">⚿</span> Change password
@@ -50,7 +61,7 @@
 
                 @if (User.IsInRole(AppRoles.Student))
                 {
-                    <span class="nav-section">Phase 4 &amp; 5 · Teaching</span>
+                    <span class="nav-section">Study</span>
 
                     <a class="nav-link" asp-controller="Registration" asp-action="Index">
                         <span class="nav-icon" aria-hidden="true">✎</span> Register courses
@@ -153,20 +164,43 @@
                     </a>
                 }
 
-                <span class="nav-section">Coming soon</span>
+                @* Academic setup. These six screens are the master data every other module
+                   reads, so they are grouped together and shown to the roles that administer
+                   them rather than scattered through the role blocks above. *@
+                @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin)
+                    || User.IsInRole(AppRoles.Registrar) || User.IsInRole(AppRoles.DepartmentAdmin))
+                {
+                    <span class="nav-section">Academic setup</span>
 
-                <span class="nav-link disabled-link" aria-disabled="true">
-                    <span class="nav-icon" aria-hidden="true">◈</span> Students
-                </span>
-                <span class="nav-link disabled-link" aria-disabled="true">
-                    <span class="nav-icon" aria-hidden="true">◉</span> Teachers
-                </span>
-                <span class="nav-link disabled-link" aria-disabled="true">
-                    <span class="nav-icon" aria-hidden="true">▤</span> Courses
-                </span>
-                <span class="nav-link disabled-link" aria-disabled="true">
-                    <span class="nav-icon" aria-hidden="true">◑</span> Reports
-                </span>
+                    <a class="nav-link @(IsActive("Departments"))" asp-controller="Departments" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◈</span> Departments
+                    </a>
+                    <a class="nav-link @(IsActive("Programs"))" asp-controller="Programs" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◑</span> Programs
+                    </a>
+                    <a class="nav-link @(IsActive("Courses"))" asp-controller="Courses" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">▤</span> Courses
+                    </a>
+                    <a class="nav-link @(IsActive("Semesters"))" asp-controller="Semesters" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◷</span> Semesters
+                    </a>
+                    <a class="nav-link @(IsActive("Classrooms"))" asp-controller="Classrooms" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">▥</span> Classrooms
+                    </a>
+                }
+
+                @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin)
+                    || User.IsInRole(AppRoles.Registrar))
+                {
+                    <span class="nav-section">People</span>
+
+                    <a class="nav-link @(IsActive("Students"))" asp-controller="Students" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◍</span> Students
+                    </a>
+                    <a class="nav-link @(IsActive("Teachers"))" asp-controller="Teachers" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◉</span> Teachers
+                    </a>
+                }
             </nav>
 
             <div class="sidebar-footer">
@@ -189,7 +223,6 @@
                 }
                 else
                 {
-                    <span class="phase-pill">Phase 2 · Auth &amp; Authorization</span>
                     <a asp-controller="Account" asp-action="Login"
                        class="btn btn-sm btn-primary w-100 mt-2">Sign in</a>
                 }
@@ -240,7 +273,6 @@
 
     <footer class="app-footer">
         <span>&copy; @DateTime.UtcNow.Year CampusConnect — University ERP &amp; Student Portal</span>
-        <span class="text-muted">Phase 1 · Foundation complete</span>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

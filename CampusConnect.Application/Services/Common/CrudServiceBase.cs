@@ -31,27 +31,27 @@ public abstract class CrudServiceBase<TEntity, TDto, TFormDto> : ICrudService<TD
     /// <summary>Entity name used in error messages and audit entries.</summary>
     protected abstract string EntityName { get; }
 
-    /// <summary>Projects an entity to its list/detail DTO.</summary>
+    /// <summary>Projects a tracked entity to its DTO. Used for the entity returned by a save.</summary>
     protected abstract TDto MapToDto(TEntity entity);
 
     /// <summary>
-    /// Translates an entity query into its list DTO inside SQL.
+    /// Translates the entity query into its list DTO inside SQL. Abstract, so no service can
+    /// forget it.
     /// <para>
-    /// This exists because <see cref="MapToDto"/> cannot do the job for related data. It runs
-    /// over entities that were loaded with <c>AsNoTracking()</c> and no <c>Include</c>, so any
-    /// navigation property it reads is unpopulated — a related name becomes <c>null</c> and a
-    /// child collection becomes empty, so every count silently renders as 0. The department
-    /// screen shipped that way: three seeded departments each reported 0 programs, 0 courses
-    /// and 0 teachers while the database held 2 programs, 8 courses and 2 teachers.
+    /// This exists because <see cref="MapToDto"/> cannot read related data. The list query runs
+    /// with <c>AsNoTracking()</c> and no <c>Include</c>, so every navigation property is
+    /// unpopulated: a related name becomes <c>null</c> and a child collection becomes empty, so
+    /// every count silently renders as 0. The department screen shipped exactly that way —
+    /// three departments each reported 0 programs, 0 courses and 0 teachers while the database
+    /// held 2 programs, 8 courses and 2 teachers.
     /// </para>
     /// <para>
-    /// The default maps in memory, which is correct for entities with no related data.
-    /// Override it wherever the DTO carries a name or count resolved through a navigation
-    /// property, so the value is computed by the database instead of read from an empty graph.
+    /// Projecting instead of mapping turns those navigation reads into correlated subqueries
+    /// that the database evaluates. Making it abstract is deliberate: an optional hook would
+    /// have left the same silent bug reachable by omission, and omission fails quietly here.
     /// </para>
     /// </summary>
-    protected virtual IQueryable<TDto> ProjectToDto(IQueryable<TEntity> query)
-        => query.AsEnumerable().Select(MapToDto).ToList().AsQueryable();
+    protected abstract IQueryable<TDto> ProjectToDto(IQueryable<TEntity> query);
 
     /// <summary>Copies validated form values onto a new entity.</summary>
     protected abstract void MapToEntity(TFormDto form, TEntity entity);

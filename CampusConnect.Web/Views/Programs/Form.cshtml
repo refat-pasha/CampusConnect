@@ -1,0 +1,84 @@
+@model ProgramFormViewModel
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.Id is null ? "New program" : "Edit program")</h1>
+        <p class="page-subtitle">Duration and credit requirement drive the degree-progress calculation.</p>
+    </div>
+</div>
+
+<form asp-action="Save" method="post" class="panel panel-body" novalidate>
+    <input type="hidden" asp-for="Id" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+    <div class="row g-3">
+        <div class="col-12 col-md-4">
+            <label asp-for="Code" class="form-label"></label>
+            <input asp-for="Code" class="form-control" autofocus required placeholder="BSC-CSE" />
+            <span asp-validation-for="Code" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-8">
+            <label asp-for="Name" class="form-label"></label>
+            <input asp-for="Name" class="form-control" required
+                   placeholder="B.Sc. in Computer Science &amp; Engineering" />
+            <span asp-validation-for="Name" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label asp-for="DepartmentId" class="form-label">Department</label>
+            <select asp-for="DepartmentId" class="form-select" required>
+                <option value="">Select a department…</option>
+                @foreach (var option in Model.Departments)
+                {
+                    <option value="@option.Value" selected="@(Model.DepartmentId == option.Value)">
+                        @option.Text
+                    </option>
+                }
+            </select>
+            <span asp-validation-for="DepartmentId" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label asp-for="Level" class="form-label">Level</label>
+            <select asp-for="Level" class="form-select"
+                    asp-items="Html.GetEnumSelectList<CampusConnect.Domain.Enums.ProgramLevel>()"></select>
+            <span asp-validation-for="Level" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label asp-for="DurationInSemesters" class="form-label"></label>
+            <input asp-for="DurationInSemesters" class="form-control" type="number" min="1" max="24" required />
+            <span asp-validation-for="DurationInSemesters" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label asp-for="TotalCreditsRequired" class="form-label"></label>
+            <input asp-for="TotalCreditsRequired" class="form-control" type="number" step="0.5" min="1" max="400" required />
+            <span asp-validation-for="TotalCreditsRequired" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="Description" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12">
+            <div class="form-check">
+                <input asp-for="IsActive" class="form-check-input" />
+                <label asp-for="IsActive" class="form-check-label"></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save program</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

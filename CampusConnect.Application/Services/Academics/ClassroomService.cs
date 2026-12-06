@@ -34,6 +34,20 @@ public sealed class ClassroomService : CrudServiceBase<Classroom, ClassroomDto, 
         IsActive = entity.IsActive
     };
 
+    /// <summary>Projects in SQL. No navigation properties, but kept uniform with the others.</summary>
+    protected override IQueryable<ClassroomDto> ProjectToDto(IQueryable<Classroom> query)
+        => query.Select(c => new ClassroomDto
+        {
+            Id = c.Id,
+            Code = c.Code,
+            Building = c.Building,
+            RoomNumber = c.RoomNumber,
+            Capacity = c.Capacity,
+            RoomType = c.RoomType.ToString(),
+            HasProjector = c.HasProjector,
+            IsActive = c.IsActive
+        });
+
     protected override void MapToEntity(ClassroomFormDto form, Classroom entity)
         => MapToEntity(form, entity, isNew: true);
 

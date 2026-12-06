@@ -1,0 +1,69 @@
+@model ClassroomFormViewModel
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.Id is null ? "New classroom" : "Edit classroom")</h1>
+        <p class="page-subtitle">Capacity is checked against enrolment when a section is scheduled.</p>
+    </div>
+</div>
+
+<form asp-action="Save" method="post" class="panel panel-body" novalidate>
+    <input type="hidden" asp-for="Id" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+    <div class="row g-3">
+        <div class="col-12 col-md-4">
+            <label asp-for="Code" class="form-label"></label>
+            <input asp-for="Code" class="form-control" autofocus required placeholder="AB2-401" />
+            <span asp-validation-for="Code" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-5">
+            <label asp-for="Building" class="form-label"></label>
+            <input asp-for="Building" class="form-control" placeholder="Academic Building 2" />
+            <span asp-validation-for="Building" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="RoomNumber" class="form-label"></label>
+            <input asp-for="RoomNumber" class="form-control" required placeholder="401" />
+            <span asp-validation-for="RoomNumber" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-4">
+            <label asp-for="RoomType" class="form-label">Room type</label>
+            <select asp-for="RoomType" class="form-select"
+                    asp-items="Html.GetEnumSelectList<CampusConnect.Domain.Enums.RoomType>()"></select>
+            <span asp-validation-for="RoomType" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-4">
+            <label asp-for="Capacity" class="form-label"></label>
+            <input asp-for="Capacity" class="form-control" type="number" min="1" max="1000" required />
+            <span asp-validation-for="Capacity" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-4 d-flex align-items-end">
+            <div class="w-100">
+                <div class="form-check">
+                    <input asp-for="HasProjector" class="form-check-input" />
+                    <label asp-for="HasProjector" class="form-check-label"></label>
+                </div>
+                <div class="form-check">
+                    <input asp-for="IsActive" class="form-check-input" />
+                    <label asp-for="IsActive" class="form-check-label"></label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save classroom</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

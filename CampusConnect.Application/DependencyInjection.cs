@@ -59,6 +59,10 @@ public static class DependencyInjection
         services.AddScoped<Services.Academics.IClassroomService, Services.Academics.ClassroomService>();
         services.AddScoped<Services.People.IStudentService, Services.People.StudentService>();
         services.AddScoped<Services.People.ITeacherService, Services.People.TeacherService>();
+
+        // Reference lists for form dropdowns. Batches in particular had no reader before this,
+        // so the student form's required batch picker had nothing to populate it.
+        services.AddScoped<Services.Academics.ILookupService, Services.Academics.LookupService>();
         services.AddScoped<Services.Enrollment.IRegistrationService, Services.Enrollment.RegistrationService>();
         services.AddScoped<Services.Scheduling.IScheduleService, Services.Scheduling.ScheduleService>();
         services.AddScoped<Services.Teaching.IAttendanceService, Services.Teaching.AttendanceService>();

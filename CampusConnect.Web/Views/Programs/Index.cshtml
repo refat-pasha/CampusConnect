@@ -1,0 +1,121 @@
+@model ProgramListViewModel
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Programs</h1>
+        <p class="page-subtitle">@Model.TotalCount degree program(s)</p>
+    </div>
+
+    @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            <span aria-hidden="true">+</span> New program
+        </a>
+    }
+</div>
+
+<form method="get" class="filter-bar" role="search">
+    <label class="visually-hidden" for="search">Search programs</label>
+    <input type="search" id="search" name="search" value="@Model.Search"
+           class="form-control" placeholder="Search by name or code…" />
+
+    <label class="visually-hidden" for="department">Department</label>
+    <select id="department" name="department" class="form-select">
+        <option value="">All departments</option>
+        @foreach (var option in Model.Departments)
+        {
+            <option value="@option.Value" selected="@(Model.DepartmentId == option.Value)">
+                @option.Text
+            </option>
+        }
+    </select>
+
+    <label class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="active" value="true"
+               checked="@Model.ActiveOnly" />
+        <span class="form-check-label">Active only</span>
+    </label>
+
+    <button type="submit" class="btn btn-outline-primary">Search</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+</form>
+
+<div class="panel">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No programs found",
+                         "A program sets the credit requirement and duration that degree progress is measured against."))" />
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Degree programs</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Level</th>
+                        <th scope="col" class="text-end">Semesters</th>
+                        <th scope="col" class="text-end">Credits</th>
+                        <th scope="col" class="text-end">Students</th>
+                        <th scope="col" class="text-end">Courses</th>
+                        <th scope="col">Status</th>
+                        @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+                        {
+                            <th scope="col" class="text-end">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <th scope="row" class="fw-semibold">@item.Code</th>
+                            <td>@item.Name</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.DepartmentName) ? "—" : item.DepartmentName)</td>
+                            <td>@item.Level</td>
+                            <td class="text-end">@item.DurationInSemesters</td>
+                            <td class="text-end">@item.TotalCreditsRequired.ToString("0.##")</td>
+                            <td class="text-end">@item.StudentCount</td>
+                            <td class="text-end">@item.CourseCount</td>
+                            <td>
+                                <span class="status-pill @(item.IsActive ? "status-active" : "status-inactive")">
+                                    @(item.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+                            {
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Edit" asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-secondary">Edit</a>
+
+                                    <form asp-action="Delete" asp-route-id="@item.Id" method="post"
+                                          class="d-inline"
+                                          data-confirm="Delete '@item.Name'? Historical records are retained.">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <partial name="_Pagination" model="Model" />
+    }
+</div>

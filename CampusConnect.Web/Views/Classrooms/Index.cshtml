@@ -1,0 +1,115 @@
+@model ClassroomListViewModel
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Classrooms</h1>
+        <p class="page-subtitle">@Model.TotalCount room(s) available for timetabling</p>
+    </div>
+
+    @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            <span aria-hidden="true">+</span> New classroom
+        </a>
+    }
+</div>
+
+<form method="get" class="filter-bar" role="search">
+    <label class="visually-hidden" for="search">Search classrooms</label>
+    <input type="search" id="search" name="search" value="@Model.Search"
+           class="form-control" placeholder="Search by code, room or building…" />
+
+    <label class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="active" value="true"
+               checked="@Model.ActiveOnly" />
+        <span class="form-check-label">Active only</span>
+    </label>
+
+    <button type="submit" class="btn btn-outline-primary">Search</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+</form>
+
+<div class="panel">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No classrooms found",
+                         "The schedule builder will not double-book a room, so every timetabled class needs one."))" />
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Classrooms</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Building</th>
+                        <th scope="col">Room</th>
+                        <th scope="col">Type</th>
+                        <th scope="col" class="text-end">Capacity</th>
+                        <th scope="col">Projector</th>
+                        <th scope="col">Status</th>
+                        @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+                        {
+                            <th scope="col" class="text-end">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <th scope="row" class="fw-semibold">@item.Code</th>
+                            <td>@(string.IsNullOrWhiteSpace(item.Building) ? "—" : item.Building)</td>
+                            <td>@item.RoomNumber</td>
+                            <td>@item.RoomType</td>
+                            <td class="text-end">@item.Capacity</td>
+                            <td>
+                                @if (item.HasProjector)
+                                {
+                                    <span class="badge-soft">Yes</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="status-pill @(item.IsActive ? "status-active" : "status-inactive")">
+                                    @(item.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+                            {
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Edit" asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-secondary">Edit</a>
+
+                                    <form asp-action="Delete" asp-route-id="@item.Id" method="post"
+                                          class="d-inline"
+                                          data-confirm="Delete room '@item.Code'? Historical records are retained.">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <partial name="_Pagination" model="Model" />
+    }
+</div>

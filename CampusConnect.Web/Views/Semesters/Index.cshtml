@@ -1,0 +1,132 @@
+@model SemesterListViewModel
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Semesters</h1>
+        <p class="page-subtitle">@Model.TotalCount semester(s) on the academic calendar</p>
+    </div>
+
+    @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            <span aria-hidden="true">+</span> New semester
+        </a>
+    }
+</div>
+
+<form method="get" class="filter-bar" role="search">
+    <label class="visually-hidden" for="search">Search semesters</label>
+    <input type="search" id="search" name="search" value="@Model.Search"
+           class="form-control" placeholder="Search by name or code…" />
+
+    <label class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="active" value="true"
+               checked="@Model.ActiveOnly" />
+        <span class="form-check-label">Active only</span>
+    </label>
+
+    <button type="submit" class="btn btn-outline-primary">Search</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+</form>
+
+<div class="panel">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No semesters found",
+                         "Registration, add/drop and exam windows all hang off a semester. Create one to open registration."))" />
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Academic calendar</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Year</th>
+                        <th scope="col">Term</th>
+                        <th scope="col">Term dates</th>
+                        <th scope="col">Registration</th>
+                        <th scope="col" class="text-end">Offerings</th>
+                        <th scope="col">State</th>
+                        @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+                        {
+                            <th scope="col" class="text-end">Actions</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <th scope="row" class="fw-semibold">@item.Code</th>
+                            <td>
+                                @item.Name
+                                @if (item.IsCurrent)
+                                {
+                                    <span class="badge-soft badge-soft-accent ms-1">Current</span>
+                                }
+                            </td>
+                            <td>@item.AcademicYear</td>
+                            <td>@item.Term</td>
+                            <td class="text-nowrap small">
+                                @item.StartDate.ToString("dd MMM yyyy") – @item.EndDate.ToString("dd MMM yyyy")
+                            </td>
+                            <td class="text-nowrap small">
+                                @item.RegistrationStart.ToString("dd MMM") – @item.RegistrationEnd.ToString("dd MMM yyyy")
+                            </td>
+                            <td class="text-end">@item.OfferingCount</td>
+                            <td>
+                                @if (item.RegistrationOpenNow)
+                                {
+                                    <span class="status-pill status-active">Registration open</span>
+                                }
+                                else
+                                {
+                                    <span class="status-pill status-inactive">Closed</span>
+                                }
+                            </td>
+                            @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin))
+                            {
+                                <td class="text-end text-nowrap">
+                                    @if (!item.IsCurrent)
+                                    {
+                                        <form asp-action="SetCurrent" asp-route-id="@item.Id" method="post"
+                                              class="d-inline"
+                                              data-confirm="Make '@item.Name' the current semester? The flag is removed from any other semester.">
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Set current</button>
+                                        </form>
+                                    }
+
+                                    <a asp-action="Edit" asp-route-id="@item.Id"
+                                       class="btn btn-sm btn-outline-secondary">Edit</a>
+
+                                    <form asp-action="Delete" asp-route-id="@item.Id" method="post"
+                                          class="d-inline"
+                                          data-confirm="Delete '@item.Name'? Historical records are retained.">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <partial name="_Pagination" model="Model" />
+    }
+</div>

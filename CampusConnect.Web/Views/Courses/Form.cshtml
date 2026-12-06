@@ -1,0 +1,100 @@
+@model CourseFormViewModel
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.Id is null ? "New course" : "Edit course")</h1>
+        <p class="page-subtitle">Codes follow the CSE101 pattern: 2–6 letters then 3–4 digits.</p>
+    </div>
+</div>
+
+<form asp-action="Save" method="post" class="panel panel-body" novalidate>
+    <input type="hidden" asp-for="Id" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+    <div class="row g-3">
+        <div class="col-12 col-md-4">
+            <label asp-for="Code" class="form-label"></label>
+            <input asp-for="Code" class="form-control" autofocus required placeholder="CSE101" />
+            <span asp-validation-for="Code" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-8">
+            <label asp-for="Title" class="form-label"></label>
+            <input asp-for="Title" class="form-control" required placeholder="Introduction to Programming" />
+            <span asp-validation-for="Title" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label asp-for="DepartmentId" class="form-label">Department</label>
+            <select asp-for="DepartmentId" class="form-select" required>
+                <option value="">Select a department…</option>
+                @foreach (var option in Model.Departments)
+                {
+                    <option value="@option.Value" selected="@(Model.DepartmentId == option.Value)">
+                        @option.Text
+                    </option>
+                }
+            </select>
+            <span asp-validation-for="DepartmentId" class="text-danger small"></span>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label asp-for="CourseType" class="form-label">Course type</label>
+            <select asp-for="CourseType" class="form-select"
+                    asp-items="Html.GetEnumSelectList<CampusConnect.Domain.Enums.CourseType>()"></select>
+            <span asp-validation-for="CourseType" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="CreditHours" class="form-label"></label>
+            <input asp-for="CreditHours" class="form-control" type="number" step="0.5" min="0.5" max="12" required />
+            <span asp-validation-for="CreditHours" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="ContactHours" class="form-label"></label>
+            <input asp-for="ContactHours" class="form-control" type="number" min="0" max="40" required />
+            <span asp-validation-for="ContactHours" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label asp-for="Level" class="form-label"></label>
+            <select asp-for="Level" class="form-select">
+                @foreach (var level in new[] { 100, 200, 300, 400, 500, 600, 700, 800 })
+                {
+                    <option value="@level" selected="@(Model.Level == level)">@level</option>
+                }
+            </select>
+            <span asp-validation-for="Level" class="text-danger small"></span>
+        </div>
+
+        <div class="col-6 col-md-3 d-flex align-items-end">
+            <div class="w-100">
+                <div class="form-check">
+                    <input asp-for="IsLab" class="form-check-input" />
+                    <label asp-for="IsLab" class="form-check-label"></label>
+                </div>
+                <div class="form-check">
+                    <input asp-for="IsActive" class="form-check-input" />
+                    <label asp-for="IsActive" class="form-check-label"></label>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="Description" class="text-danger small"></span>
+        </div>
+    </div>
+
+    <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Save course</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
