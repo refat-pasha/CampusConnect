@@ -140,9 +140,16 @@ public sealed class FeeRepository(AppDbContext db) : IFeeRepository
                     PaidAmount = s.PaidAmount,
                     BalanceAmount = balance,
                     DueDate = s.DueDate,
-                    Status = FeeBalanceCalculator.StatusFor(
-                        s.TotalAmount, s.DiscountAmount, s.PaidAmount),
-                    IsOverdue = overdue,
+                    // A cancelled sheet keeps its status. Recomputing it from the money can
+                    // only produce Unpaid/PartiallyPaid/Paid/Waived, so a cancelled sheet would
+                    // have been reported as owed and counted in the student's total, while the
+                    // ledger and summary excluded it. Nothing writes Cancelled yet; this keeps
+                    // the two views consistent for when something does.
+                    Status = s.Status == FeeStatus.Cancelled
+                        ? FeeStatus.Cancelled
+                        : FeeBalanceCalculator.StatusFor(
+                            s.TotalAmount, s.DiscountAmount, s.PaidAmount),
+                    IsOverdue = overdue && s.Status != FeeStatus.Cancelled,
                     DaysOverdue = overdue ? today.DayNumber - s.DueDate.DayNumber : 0,
                     Lines = linesByStructure.GetValueOrDefault(s.FeeStructureId) ?? [],
                     Payments = [.. payments

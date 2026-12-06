@@ -67,3 +67,7 @@ Thumbs.db
 ## Screenshots under docs/screenshots are deliberately tracked; these are not.
 /*.pdf
 /*.png
+
+## Local screenshot output from tools/capture-screenshots.py
+/shots/
+

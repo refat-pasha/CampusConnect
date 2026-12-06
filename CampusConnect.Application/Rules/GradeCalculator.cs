@@ -79,7 +79,13 @@ public static class GradeCalculator
         var earned = Math.Max(0m,
             marks.AttendanceMarks + marks.AssignmentMarks + marks.MidtermMarks + marks.FinalMarks);
 
-        return Math.Round(earned * 100m / outOf, 2, MidpointRounding.AwayFromZero);
+        // Capped at 100. The mark-entry grid rejects a component above its maximum, so the UI
+        // path cannot exceed the total — but this method is public and also used by seeding and
+        // any future import, and an unbounded result would happily produce 105%, which then
+        // resolves to the top band and inflates a CGPA.
+        var percentage = earned * 100m / outOf;
+
+        return Math.Round(Math.Min(percentage, 100m), 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>

@@ -3,9 +3,9 @@
 > Production-style, portfolio-grade full-stack ERP for university administration,
 > built with ASP.NET Core MVC + Web API, EF Core and SQL Server.
 
-**Status:** Phases 0–18 complete. 389 tests passing, 58.6% coverage (CI floor: 50%), 43 tables
-across 7 roles, containerised with SQL Server. Known gaps are listed under
-[Known limitations](#known-limitations) rather than omitted.
+**Status:** Phases 0–18 complete, plus a hardening pass. 399 tests passing, 58.6% coverage
+(CI floor: 50%), 43 tables across 7 roles, containerised with SQL Server. Known gaps are listed
+under [Known limitations](#known-limitations) rather than omitted.
 
 **Start here:** [Quick start](#quick-start) to run it, [Demo accounts](#demo-accounts) to log in,
 [Notable engineering decisions](#notable-engineering-decisions) for what this codebase is actually
@@ -120,27 +120,92 @@ All screenshots are captured from a seeded Development database.
 - **Publication is a distinct permission from mark entry.** A teacher who could do both would
   make the registrar role redundant, so `PublishResults` is separate and enforced server-side.
 
+## Hardening pass — what was broken and how it was found
+
+Every claim below was reproduced before it was fixed, and each fix has a regression test or a
+recorded verification step. This section exists because the earlier phases documented features
+that did not actually work; the honest summary is that a green build and a passing suite had
+hidden several of these.
+
+### The test suite did not run without an environment variable
+
+`AddInfrastructureLayer` read the connection string while services were still being registered,
+which is *before* `WebApplicationFactory` applies its configuration overrides. It therefore
+threw `Connection string 'DefaultConnection' is not configured` before any test could run, and
+**all 32 integration tests failed** on a clean checkout. They passed only if
+`ConnectionStrings__DefaultConnection` happened to be exported in the shell. The read now happens
+inside the `AddDbContext` options callback, where the final configuration is available.
+
+### Related names and child counts silently rendered as blank and zero
+
+`MapToDto` read navigation properties (`entity.Department?.Name`, `entity.Students.Count`) from
+entities loaded with `AsNoTracking()` and no `Include`, where those navigations are simply
+unpopulated. The department screen reported **0 programs, 0 courses and 0 teachers for every
+department** while the database held 2 programs, 8 courses and 2 teachers. `CrudServiceBase` now
+declares an abstract `ProjectToDto`, so the counts are correlated subqueries evaluated by SQL.
+Making it abstract is deliberate: an optional hook left the same bug reachable by omission.
+
+### Six modules had no screens
+
+Courses, Programs, Semesters, Classrooms, Students and Teachers had services, DTOs, EF
+configuration and seed data, but no controllers or views — so they were unreachable. All six now
+have list, create/edit and delete screens, with a department → program → batch cascade on the
+student form.
+
+### Three features were implemented, tested and unreachable
+
+- **PDF export.** `IPdfGenerator` had no caller. Transcript and fee-statement downloads are now
+  wired through `IReportService`, with the student id resolved from the principal.
+- **Exam attendance eligibility.** `Exam.RequiresAttendanceEligibility` was a stored setting no
+  code read; `IsEligible` was hardcoded `true`. Eligibility is now a SQL aggregate against the
+  same threshold the attendance screen warns against.
+- **Audit retention.** The purge worked but nothing scheduled it, so `AuditLogs` grew without
+  bound. A `BackgroundService` now sweeps on a daily timer.
+
+### Security findings from an independent audit
+
+| Severity | Finding |
+|---|---|
+| High | **Exam edit IDOR.** `SaveExamAsync` validated only the form's `OfferingId`, so any teacher could retitle, reschedule, cancel or publish another section's exam by posting its id alongside an offering they did own. Now checked against the exam's own stored offering. |
+| High | **Password-reset token in the log.** Base64Url is reversible, not encrypted, and Serilog writes `Information` to console, file and SQL — so anyone with log access could reset any account, SuperAdmin included. The token now goes through `IEmailSender` and is never logged. |
+| Medium | **`IsActive` unenforced** on the cookie login path, so deactivating an account did not deny web access. |
+| Medium | **Attendance report IDOR.** Any teacher could read any section's roster by editing `?offeringId=`. |
+| Medium | **The web login was unthrottled** — only `/api/auth` opted into the limiter. Both now do, partitioned by client address so one attacker cannot lock everyone out. |
+| Medium | **Refresh-token reuse was undetectable**: `ReplacedByTokenId` was declared for exactly that purpose and never written. |
+| Medium | **`DepartmentAdmin` ignored its own department claim** on every list screen. |
+| Low | `javascript:` URIs accepted in a notice link; one download path skipped the filename sanitiser; storage containment used a prefix test that accepts `C:\storage-evil` as inside `C:\storage`. |
+
+### Correctness findings from an independent audit
+
+| Severity | Finding |
+|---|---|
+| Critical | **A scholarship could exceed the unpaid balance.** Capping at `total − discounted` ignored payments, so on a 50,000 sheet with 20,000 paid a 40,000 bursary applied in full; the balance floors at zero, so 10,000 vanished with no credit record. |
+| High | **Fee statement contradicted itself** — "Total billed" was reconstructed as `owed + discounted + paid`, which prints 60,000 for a 50,000 sheet once anything is over-covered. |
+| High | **Finance ledger used an unfloored balance**, showing −10,000 on a sheet the student's own page showed as 0.00, and understating total outstanding. |
+| High | **Student dashboard fee tile reported one arbitrary sheet**, because it grouped by the sheet's own id and took the first group. |
+| High | **Save responses carried blank related names**, because create/update mapped from an entity loaded without its navigations. |
+| Medium | **The grade-band fallback returned the highest band for any unmatched mark**, so on a scale whose lowest band starts above zero a 10% score became A+/4.00. |
+
+Both audits also confirmed several areas were sound and said so rather than padding: no SQL
+injection, no mass assignment, no committed secrets, CSRF covered on every state-changing action,
+no exploitable XSS sink, solid upload validation, and — checked specifically — correct half-open
+interval logic in both conflict detectors, credit-weighted GPA, and a `RecalculateSheetAsync`
+that already folds in change-tracker state.
+
 ## Known limitations
 
 - Docker is not installed on this machine, so `docker compose up` has not been executed
   locally. The Dockerfile's build step and the published app were verified natively — see
   [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for exactly what was and was not checked.
-- Only the **Departments**, **Registration**, **Schedules**, **Timetable**, **Attendance**,
-  **Assignments**, **Exams**, **Results**, **Fees**, **Notifications**, **Study materials**,
-  **Dashboard** and **Audit log** screens are complete.
-  Courses, Programs, Semesters, Classrooms, Students and Teachers have working services, DTOs
-  and EF configuration with seed data, but their controllers and Razor views are still to come.
 - `CourseOffering` has no standalone admin CRUD screen; offerings are managed through
   academic setup and are selectable from the schedule builder's picker.
-- `PdfGenerator` exists and is unit-tested, but no screen currently calls it. Transcript and fee
-  statement PDF download buttons are wired in Phase 13's follow-up; only the audit CSV export is
-  reachable from the UI today.
-- The retention purge is implemented and tested but **not scheduled**. Nothing calls
-  `IAuditService.PurgeOlderThanAsync` on a timer, so the `AuditLogs` table will grow without
-  bound until a host is added (Phase 17). The SuperAdmin-only button on the audit page runs it
-  on demand.
-- Exam eligibility is still hardcoded to eligible for students; the attendance threshold that
-  `Exam.RequiresAttendanceEligibility` implies is not yet applied.
+- Exam eligibility for students is now enforced against the configured attendance threshold, but
+  `Exam.SeatNumber`-style per-student seating allocation is still not modelled — the `ExamSeat`
+  table exists and is unused.
+
+The four items previously listed here — six modules with no screens, an uncalled `PdfGenerator`,
+an unscheduled retention purge and hardcoded exam eligibility — were all fixed in the hardening
+pass described below.
 
 ## Quick start
 
@@ -225,7 +290,7 @@ Stated rather than buried:
 ## Testing
 
 ```bash
-dotnet test                                    # 389 tests
+dotnet test                                    # 399 tests
 .\test-coverage.ps1                            # with coverage + threshold gate
 ```
 
