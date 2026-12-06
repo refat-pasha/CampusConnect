@@ -30,6 +30,7 @@ public interface IExamRepository
     /// <summary>Published exams for a student, with their eligibility resolved.</summary>
     Task<IReadOnlyList<StudentExamDto>> GetStudentExamsAsync(
         Guid studentId,
+        decimal minimumAttendancePercentage,
         CancellationToken cancellationToken = default);
 
     /// <summary>

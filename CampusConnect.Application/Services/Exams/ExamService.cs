@@ -34,7 +34,10 @@ public interface IExamService
 /// Exam scheduling use cases. Holds no overlap logic of its own: every clash decision is
 /// delegated to the pure <see cref="ExamConflictDetector"/>.
 /// </summary>
-public sealed class ExamService(IExamRepository _repository, ILogger<ExamService> _logger)
+public sealed class ExamService(
+    IExamRepository _repository,
+    Microsoft.Extensions.Options.IOptions<Options.AttendancePolicyOptions> _attendancePolicy,
+    ILogger<ExamService> _logger)
     : IExamService
 {
     public async Task<IReadOnlyList<ExamDto>> GetTeacherExamsAsync(
@@ -109,7 +112,12 @@ public sealed class ExamService(IExamRepository _repository, ILogger<ExamService
         Guid studentId,
         CancellationToken cancellationToken = default)
     {
-        var exams = await _repository.GetStudentExamsAsync(studentId, cancellationToken);
+        // The same configured threshold the attendance screen warns against, so a student
+        // cannot be "below the minimum" on one page and eligible to sit on another.
+        var exams = await _repository.GetStudentExamsAsync(
+            studentId,
+            _attendancePolicy.Value.MinimumRequiredPercentage,
+            cancellationToken);
 
         return new StudentExamListDto { Exams = exams };
     }

@@ -3,6 +3,7 @@ namespace CampusConnect.Web.Controllers;
 using CampusConnect.Application.DTOs.Fees;
 using CampusConnect.Application.Interfaces;
 using CampusConnect.Application.Services.Fees;
+using CampusConnect.Application.Services.Reporting;
 using CampusConnect.Infrastructure.Identity;
 using CampusConnect.Web.ViewModels.Fees;
 using Microsoft.AspNetCore.Authorization;
@@ -55,6 +56,36 @@ public class FeesController : AppControllerBase
         }
 
         return View(page);
+    }
+
+    /// <summary>
+    /// Downloads the student's own fee statement as a PDF.
+    /// <para>
+    /// Like the fee screen itself, the student id comes from the principal so this cannot be
+    /// pointed at another student's statement.
+    /// </para>
+    /// </summary>
+    [HttpGet]
+    [Authorize(Policy = AppPolicies.StudentOnly)]
+    public async Task<IActionResult> StatementPdf(
+        [FromServices] IReportService reports,
+        CancellationToken cancellationToken)
+    {
+        if (_currentUser.StudentId is not { } studentId)
+        {
+            TempData["ErrorMessage"] = "This login is not linked to a student record yet.";
+            return RedirectToAction("Index", "Home");
+        }
+
+        var file = await reports.FeeStatementAsync(studentId, cancellationToken);
+
+        if (file is null)
+        {
+            TempData["StatusMessage"] = "You have not been issued any fee sheets yet.";
+            return RedirectToAction(nameof(MyFees));
+        }
+
+        return File(file.Content, file.ContentType, file.FileName);
     }
 
     /// <summary>The finance ledger: every sheet, its balance and whether it is overdue.</summary>

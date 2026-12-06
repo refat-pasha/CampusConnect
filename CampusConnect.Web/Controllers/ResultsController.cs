@@ -3,6 +3,7 @@ namespace CampusConnect.Web.Controllers;
 using CampusConnect.Application.DTOs.Exams;
 using CampusConnect.Application.Interfaces;
 using CampusConnect.Application.Services.Exams;
+using CampusConnect.Application.Services.Reporting;
 using CampusConnect.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -57,6 +58,40 @@ public class ResultsController : AppControllerBase
         }
 
         return View(transcript);
+    }
+
+    /// <summary>
+    /// Downloads the student's transcript as a PDF.
+    /// <para>
+    /// The student id comes from the principal, never from the route, so this cannot be pointed
+    /// at another student's record. Serving it as an attachment also keeps the browser from
+    /// rendering it inline in the app's origin.
+    /// </para>
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> TranscriptPdf(
+        [FromServices] IReportService reports,
+        CancellationToken cancellationToken)
+    {
+        if (_currentUser.StudentId is not { } studentId)
+        {
+            TempData["ErrorMessage"] =
+                "This login is not linked to a student record yet. Please sign in again or contact the registrar.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        var file = await reports.TranscriptAsync(studentId, cancellationToken);
+
+        if (file is null)
+        {
+            TempData["ErrorMessage"] = "There is no transcript to export yet.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Content-Type is fixed here rather than taken from the request or the database.
+        return File(file.Content, file.ContentType, file.FileName);
     }
 
     /// <summary>The student's published exam timetable.</summary>

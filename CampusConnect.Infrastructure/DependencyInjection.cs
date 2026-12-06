@@ -126,6 +126,14 @@ services.AddScoped<Data.Seeds.CommunicationSeeder>();
 // Materials need registrations and a teacher, so they run after both.
 services.AddScoped<Data.Seeds.MaterialSeeder>();
 
+        // Audit retention. The purge itself lives in Application; this hosted service is what
+        // actually calls it on a schedule, because until now nothing did and AuditLogs grew
+        // without bound while the retention policy existed only in documentation.
+        services.AddOptions<Jobs.AuditRetentionOptions>()
+            .BindConfiguration(Jobs.AuditRetentionOptions.SectionName);
+
+        services.AddHostedService<Jobs.AuditRetentionJob>();
+
         return services;
     }
 

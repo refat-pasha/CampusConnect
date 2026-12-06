@@ -19,6 +19,14 @@ else if (TempData["StatusMessage"] is string status)
                 : $"{Model.StudentName} · {Model.StudentNumber}")
         </p>
     </div>
+
+    @* Only offered once a sheet exists, so the button cannot produce an empty document. *@
+    @if (Model.Sheets.Count > 0)
+    {
+        <a asp-action="StatementPdf" class="btn btn-outline-primary">
+            <span aria-hidden="true">⭳</span> Download statement (PDF)
+        </a>
+    }
 </div>
 
 @if (Model.HasOverdue)

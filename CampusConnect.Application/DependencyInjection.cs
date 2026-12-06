@@ -82,6 +82,11 @@ services.AddScoped<Services.Communication.INoticeService, Services.Communication
         // query/export/retention service the web layer talks to.
         services.AddScoped<Services.Reporting.IAuditService, Services.Reporting.AuditService>();
 
+        // Transcript and fee-statement PDF rendering. This is the caller IPdfGenerator never
+        // had: the generator was written and tested, but nothing invoked it, so the export
+        // buttons did not exist.
+        services.AddScoped<Services.Reporting.IReportService, Services.Reporting.ReportService>();
+
         return services;
     }
 }

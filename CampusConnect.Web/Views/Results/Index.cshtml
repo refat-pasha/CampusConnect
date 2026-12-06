@@ -12,6 +12,14 @@
             @Model.StudentNumber · @Model.StudentName · @Model.ProgramName
         </p>
     </div>
+
+    @* Only offered once there is something to export: an empty transcript is not a document. *@
+    @if (Model.Semesters.Count > 0)
+    {
+        <a asp-action="TranscriptPdf" class="btn btn-outline-primary">
+            <span aria-hidden="true">⭳</span> Download transcript (PDF)
+        </a>
+    }
 </div>
 
 @* Null rather than 0.00 when nothing is published: "no results yet" is not "an average of

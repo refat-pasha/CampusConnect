@@ -147,11 +147,25 @@ public sealed class ExamRepository(AppDbContext db) : IExamRepository
     /// Published exams for a student. Only exams they are registered for are returned, and
     /// the room is only revealed once an exam is published, matching what a scheduler
     /// intends when they keep an exam in Draft.
+    /// <para>
+    /// Eligibility is now actually evaluated. It used to be hardcoded to <c>true</c> with a
+    /// comment promising a later phase, which meant <see cref="Exam.RequiresAttendanceEligibility"/>
+    /// was a stored setting that no code ever read: a student below the attendance threshold
+    /// saw their exam as sit-able and the flag did nothing.
+    /// </para>
     /// </summary>
     public async Task<IReadOnlyList<StudentExamDto>> GetStudentExamsAsync(
         Guid studentId,
+        decimal minimumAttendancePercentage,
         CancellationToken cancellationToken = default)
     {
+        // One query, projected. The attendance tally is computed by SQL as a correlated
+        // aggregate per exam's offering, so the check costs no extra round trip per row.
+        //
+        // Sessions whose attendance row is missing count as absences, matching
+        // AttendanceCalculator: an unrecorded session is a real absence until a teacher says
+        // otherwise. Excused absences are excluded from the denominator, and Late counts as
+        // attended.
         return await db.Exams
             .AsNoTracking()
             .Where(e => (e.Status == ExamStatus.Published || e.Status == ExamStatus.ResultsPublished)
@@ -160,22 +174,43 @@ public sealed class ExamRepository(AppDbContext db) : IExamRepository
                             r.OfferingId == e.OfferingId &&
                             r.Status == RegistrationStatus.Registered))
             .OrderBy(e => e.StartsAt)
-            .Select(e => new StudentExamDto
+            .Select(e => new
             {
-                ExamId = e.Id,
-                Title = e.Title,
-                CourseCode = e.Offering.Course.Code,
-                SectionCode = e.Offering.SectionCode,
-                ExamType = e.ExamType,
-                StartsAt = e.StartsAt,
-                EndsAt = e.EndsAt,
-                TimeRange = e.StartsAt.ToString("dd MMM HH:mm") + "–" + e.EndsAt.ToString("HH:mm"),
-                ClassroomCode = e.Classroom == null ? null : e.Classroom.Code,
+                Exam = e,
+                Countable = db.AttendanceSessions.Count(s => s.OfferingId == e.OfferingId),
+                Excused = db.StudentAttendances.Count(a =>
+                    a.Session.OfferingId == e.OfferingId
+                    && a.StudentId == studentId
+                    && a.Status == AttendanceStatus.Excused),
+                Attended = db.StudentAttendances.Count(a =>
+                    a.Session.OfferingId == e.OfferingId
+                    && a.StudentId == studentId
+                    && (a.Status == AttendanceStatus.Present || a.Status == AttendanceStatus.Late))
+            })
+            .Select(x => new StudentExamDto
+            {
+                ExamId = x.Exam.Id,
+                Title = x.Exam.Title,
+                CourseCode = x.Exam.Offering.Course.Code,
+                SectionCode = x.Exam.Offering.SectionCode,
+                ExamType = x.Exam.ExamType,
+                StartsAt = x.Exam.StartsAt,
+                EndsAt = x.Exam.EndsAt,
+                TimeRange = x.Exam.StartsAt.ToString("dd MMM HH:mm") + "–" + x.Exam.EndsAt.ToString("HH:mm"),
+                ClassroomCode = x.Exam.Classroom == null ? null : x.Exam.Classroom.Code,
 
-                // Eligibility is decided by attendance in a later phase; until the threshold
-                // check is wired to a policy, a published exam is treated as sitting.
-                IsEligible = true,
-                EligibilityMessage = string.Empty
+                // An exam that does not require attendance eligibility is always sit-able, and
+                // so is one with no countable sessions yet: "no data" must not read as "barred",
+                // which would block every student in the first week of term.
+                IsEligible = !x.Exam.RequiresAttendanceEligibility
+                    || x.Countable - x.Excused <= 0
+                    || x.Attended * 100m / (x.Countable - x.Excused) >= minimumAttendancePercentage,
+
+                EligibilityMessage = x.Exam.RequiresAttendanceEligibility
+                    && x.Countable - x.Excused > 0
+                    && x.Attended * 100m / (x.Countable - x.Excused) < minimumAttendancePercentage
+                        ? "Attendance below the required minimum — contact the registrar before the exam."
+                        : string.Empty
             })
             .ToListAsync(cancellationToken);
     }
