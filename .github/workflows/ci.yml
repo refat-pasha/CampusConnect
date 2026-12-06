@@ -117,6 +117,15 @@ jobs:
           docker logs "$CID" || true
           exit 1
 
+      # dotnet ef loads the startup project's assembly, which means the projects must be restored
+      # and built first. Without this the migration step failed with "Assets file
+      # '...CampusConnect.Infrastructure/obj/project.assets.json' not found" — a failure that
+      # could not surface before, because the job used to die at container init.
+      - name: Restore and build
+        run: |
+          dotnet restore CampusConnect.slnx
+          dotnet build CampusConnect.slnx -c Debug --no-restore
+
       - name: Apply all migrations
         env:
           ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=CampusConnect;User Id=sa;Password=CiOnlyPassword!2026;TrustServerCertificate=True;Encrypt=False"
@@ -125,7 +134,8 @@ jobs:
           dotnet tool install --global dotnet-ef --version 10.0.*
           dotnet ef database update \
             --project CampusConnect.Infrastructure \
-            --startup-project CampusConnect.Web
+            --startup-project CampusConnect.Web \
+            --no-build
 
       # A migration that silently changes the model leaves the snapshot and the
       # migrations disagreeing. `has pending model changes` is the check.
@@ -136,5 +146,6 @@ jobs:
         run: |
           dotnet ef migrations has-pending-model-changes \
             --project CampusConnect.Infrastructure \
-            --startup-project CampusConnect.Web
+            --startup-project CampusConnect.Web \
+            --no-build
           echo "No pending model changes."
