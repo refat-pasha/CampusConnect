@@ -90,7 +90,9 @@ public class AttendanceController : AppControllerBase
                 SessionDate = sheet.SessionDate,
                 IsFinalized = sheet.IsFinalized
             },
-            History = await _service.GetSessionHistoryAsync(offeringId, cancellationToken)
+            // Ownership was already established by GetSheetAsync above, so the history call
+            // repeats the same check and can only pass.
+            History = (await _service.GetSessionHistoryAsync(teacherId, offeringId, cancellationToken)).Value ?? []
         });
     }
 /// <summary>Records the sheet. Every violation is reported, not just the first.</summary>
@@ -136,13 +138,30 @@ public class AttendanceController : AppControllerBase
             new { offeringId, date = form.SessionDate.ToString("yyyy-MM-dd") });
     }
 
-    /// <summary>Per-student attendance for a whole section.</summary>
+    /// <summary>Per-student attendance for a whole section, for its own teacher only.</summary>
     [HttpGet]
     public async Task<IActionResult> Report(Guid offeringId, CancellationToken cancellationToken)
     {
         ViewData["Title"] = "Attendance report";
 
-        var report = await _service.GetCourseReportAsync(offeringId, cancellationToken);
+        if (_currentUser.TeacherId is not { } teacherId)
+        {
+            TempData["ErrorMessage"] = "This login is not linked to a teacher record yet.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // Owner-scoped in the service. This action used to forward the route's offeringId
+        // straight to the repository, so any teacher could read any section's roster by
+        // editing the query string.
+        var result = await _service.GetCourseReportAsync(teacherId, offeringId, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            TempData["ErrorMessage"] = result.Error!.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
+        var report = result.Value!;
 
         if (string.IsNullOrWhiteSpace(report.CourseCode))
         {

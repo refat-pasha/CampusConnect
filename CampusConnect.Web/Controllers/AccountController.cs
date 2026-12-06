@@ -1,10 +1,13 @@
 using System.Text;
+using CampusConnect.Application.Interfaces;
 using CampusConnect.Infrastructure.Identity;
+using CampusConnect.Web.Contracts;
 using CampusConnect.Web.Middleware;
 using CampusConnect.Web.ViewModels.Account;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
 
 namespace CampusConnect.Web.Controllers;
@@ -18,15 +21,18 @@ public class AccountController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly IEmailSender _emailSender;
     private readonly ILogger<AccountController> _logger;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
+        IEmailSender emailSender,
         ILogger<AccountController> logger)
     {
         _userManager = userManager;
         _signInManager = signInManager;
+        _emailSender = emailSender;
         _logger = logger;
     }
 
@@ -44,6 +50,12 @@ public class AccountController : Controller
     [HttpPost("Login")]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    // The credential throttle existed but only the API login opted into it, so the primary
+    // interactive form — the one a password guesser would actually use — was unthrottled.
+    // Identity locks the *account* after five failures; that is per-account, so it does nothing
+    // against credential stuffing across many addresses and lets an attacker lock a known user
+    // out at will. This caps attempts per client address.
+    [EnableRateLimiting(ApiRateLimits.Auth)]
     public async Task<IActionResult> Login(LoginViewModel model)
     {
         ViewData["Title"] = "Sign in";
@@ -61,6 +73,26 @@ public class AccountController : Controller
 
         if (result.Succeeded)
         {
+            // Deactivating an account has to actually deny access. The API login checks
+            // IsActive; this one did not, so an administrator disabling a departing staff
+            // member's account had no effect on the web UI at all — the user signed in and
+            // received a cookie carrying every role and scope claim.
+            var signedIn = await _userManager.FindByEmailAsync(model.Email);
+
+            if (signedIn is null || !signedIn.IsActive)
+            {
+                await _signInManager.SignOutAsync();
+
+                _logger.LogWarning(
+                    "Sign-in refused for deactivated account {Email}.", model.Email);
+
+                // Same wording as a bad password: an inactive account must not be
+                // distinguishable from a wrong credential by an unauthenticated caller.
+                ModelState.AddModelError(string.Empty, "Invalid email or password.");
+
+                return View(model);
+            }
+
             _logger.LogInformation("User {Email} signed in", model.Email);
 
             // Only local URLs are honoured, so a crafted ?returnUrl cannot be used
@@ -164,6 +196,10 @@ public class AccountController : Controller
     [HttpPost("ForgotPassword")]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    // Shares the same per-address budget as sign-in: this endpoint sends mail and mints a
+    // reset token on every call, so leaving it unthrottled makes it a cheap amplification and
+    // enumeration primitive.
+    [EnableRateLimiting(ApiRateLimits.Auth)]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
     {
         ViewData["Title"] = "Forgot password";
@@ -182,10 +218,35 @@ public class AccountController : Controller
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
             var encoded = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
-            _logger.LogInformation(
-                "Password reset requested for {Email}. Reset token (development): {Token}",
+            var resetUrl = Url.Action(
+                nameof(ResetPassword),
+                "Account",
+                new { email = model.Email, token = encoded },
+                Request.Scheme, Request.Host.ToString()) ?? string.Empty;
+
+            // The token is delivered by email and is deliberately NOT logged.
+            //
+            // It used to be written to the Information log with the comment "(development)",
+            // but nothing gated that on the environment: the Base64Url value is reversible, not
+            // encrypted, and Serilog writes Information to the console, the rolling file and the
+            // optional SQL sink. Anyone with log access — support, an aggregator, a backup, a
+            // read-only DB account — could reset any account, including SuperAdmin, for the
+            // token's one-day lifetime. Logging the address and a correlation id is enough to
+            // trace the request.
+            await _emailSender.SendAsync(
                 model.Email,
-                encoded);
+                "Reset your CampusConnect password",
+                $"""
+                 <p>A password reset was requested for this address.</p>
+                 <p><a href="{resetUrl}">Choose a new password</a></p>
+                 <p>If you did not request this, you can ignore this message.</p>
+                 """,
+                HttpContext.RequestAborted);
+
+            _logger.LogInformation(
+                "Password reset email dispatched for {Email}. Correlation {CorrelationId}.",
+                model.Email,
+                CorrelationIdMiddleware.GetCorrelationId(HttpContext));
         }
         else
         {

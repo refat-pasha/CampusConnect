@@ -15,6 +15,16 @@ public interface IExamRepository
     /// <summary>One exam with offering, room and invigilator details.</summary>
     Task<ExamDto?> GetExamAsync(Guid examId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The offering an existing exam belongs to, or null when the exam does not exist.
+    /// <para>
+    /// Used to verify ownership on the edit path. An edit request carries two client-supplied
+    /// ids — the exam being changed and the offering it claims to belong to — and only the
+    /// stored offering can be trusted.
+    /// </para>
+    /// </summary>
+    Task<Guid?> GetExamOfferingIdAsync(Guid examId, CancellationToken cancellationToken = default);
+
     /// <summary>Creates or persists an exam.</summary>
     Task<Guid> SaveExamAsync(ExamWriteModel model, CancellationToken cancellationToken = default);
 

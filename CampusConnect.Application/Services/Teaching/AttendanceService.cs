@@ -34,13 +34,23 @@ public interface IAttendanceService
         Guid studentId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>The class attendance report for one offering.</summary>
-    Task<CourseAttendanceReportDto> GetCourseReportAsync(
+    /// <summary>
+    /// The class attendance report for one offering, scoped to the teacher who owns it.
+    /// <para>
+    /// The teacher id is a parameter rather than read from the caller, matching
+    /// <see cref="GetSheetAsync"/>: this action is reachable by any authenticated teacher, so
+    /// without the ownership test one teacher could read the roster and attendance record of
+    /// every other section in the institution by editing the query string.
+    /// </para>
+    /// </summary>
+    Task<Result<CourseAttendanceReportDto>> GetCourseReportAsync(
+        Guid teacherId,
         Guid offeringId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Sessions already recorded for an offering, newest first.</summary>
-    Task<IReadOnlyList<AttendanceSessionDto>> GetSessionHistoryAsync(
+    /// <summary>Sessions already recorded for an offering, newest first. Owner-scoped.</summary>
+    Task<Result<IReadOnlyList<AttendanceSessionDto>>> GetSessionHistoryAsync(
+        Guid teacherId,
         Guid offeringId,
         CancellationToken cancellationToken = default);
 
@@ -288,15 +298,59 @@ public async Task<Result<Guid>> SaveSheetAsync(
         };
     }
 
-    public async Task<CourseAttendanceReportDto> GetCourseReportAsync(
+    public async Task<Result<CourseAttendanceReportDto>> GetCourseReportAsync(
+        Guid teacherId,
         Guid offeringId,
         CancellationToken cancellationToken = default)
-        => await _repository.GetCourseReportAsync(offeringId, MinimumRequired, cancellationToken);
+    {
+        if (!await IsOwnerAsync(teacherId, offeringId, nameof(GetCourseReportAsync), cancellationToken))
+        {
+            return Result<CourseAttendanceReportDto>.Fail(
+                Error.Forbidden("not_offering_teacher", "You are not the teacher for this course section."));
+        }
 
-    public async Task<IReadOnlyList<AttendanceSessionDto>> GetSessionHistoryAsync(
+        return Result<CourseAttendanceReportDto>.Success(
+            await _repository.GetCourseReportAsync(offeringId, MinimumRequired, cancellationToken));
+    }
+
+    public async Task<Result<IReadOnlyList<AttendanceSessionDto>>> GetSessionHistoryAsync(
+        Guid teacherId,
         Guid offeringId,
         CancellationToken cancellationToken = default)
-        => await _repository.GetSessionHistoryAsync(offeringId, cancellationToken);
+    {
+        if (!await IsOwnerAsync(teacherId, offeringId, nameof(GetSessionHistoryAsync), cancellationToken))
+        {
+            return Result<IReadOnlyList<AttendanceSessionDto>>.Fail(
+                Error.Forbidden("not_offering_teacher", "You are not the teacher for this course section."));
+        }
+
+        return Result<IReadOnlyList<AttendanceSessionDto>>.Success(
+            await _repository.GetSessionHistoryAsync(offeringId, cancellationToken));
+    }
+
+    /// <summary>
+    /// Single ownership check for the read-only report paths, so the rule lives in one place
+    /// and cannot drift between actions again.
+    /// </summary>
+    private async Task<bool> IsOwnerAsync(
+        Guid teacherId,
+        Guid offeringId,
+        string operation,
+        CancellationToken cancellationToken)
+    {
+        var offering = await _repository.GetOfferingAsync(offeringId, cancellationToken);
+
+        if (offering is not null && offering.TeacherId == teacherId)
+        {
+            return true;
+        }
+
+        _logger.LogWarning(
+            "Teacher {TeacherId} attempted {Operation} on offering {OfferingId} they do not own.",
+            teacherId, operation, offeringId);
+
+        return false;
+    }
 
     /// <summary>
     /// Offerings taught by this teacher, resolved server-side. The teacher id is a

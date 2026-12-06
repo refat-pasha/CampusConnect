@@ -26,6 +26,15 @@ using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Partition key for the credential rate limiter. A local function here, before any type
+// declaration below, because top-level statements must all precede them.
+//
+// Falls back to a single shared bucket when the connection has no remote address (in-process
+// tests, or a proxy that strips it). Those callers then share one budget rather than each
+// getting a fresh one, which is the safe direction for a guess-throttle.
+static string RateLimitPartitionKey(HttpContext context)
+    => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
 // A single Serilog instance is built up-front and handed to the host, so startup
 // messages, EF Core queries and HTTP requests all share one configuration.
 Log.Logger = SerilogConfiguration.CreateLogger(builder.Configuration, builder.Environment);
@@ -97,17 +106,25 @@ try
     // Throttles credential endpoints so password guessing cannot be automated freely.
     builder.Services.AddRateLimiter(options =>
     {
-        options.AddFixedWindowLimiter("auth", limiter =>
-        {
-            limiter.PermitLimit = 10;
-            limiter.Window = TimeSpan.FromMinutes(1);
-            limiter.QueueLimit = 0;
-        });
+        // Partitioned by client address rather than one global counter.
+        //
+        // A shared counter has two failure modes that both matter here: one attacker spending
+        // the budget locks every user out of signing in, and a legitimate busy period exhausts
+        // it for everyone. Per-address means one host's guesses only exhaust its own window.
+        options.AddPolicy(ApiRateLimits.Auth, httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                RateLimitPartitionKey(httpContext),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
 
         // A general ceiling for everything else under /api. Without this the "auth" limiter
         // above was registered but never referenced by any endpoint, so it applied to nothing:
         // the pipeline called UseRateLimiter() with no policy named, and no endpoint opted in.
-        options.AddFixedWindowLimiter("api", limiter =>
+        options.AddFixedWindowLimiter(ApiRateLimits.Default, limiter =>
         {
             limiter.PermitLimit = 120;
             limiter.Window = TimeSpan.FromMinutes(1);
@@ -135,6 +152,10 @@ try
     builder.Services.AddControllersWithViews(options =>
     {
         // API controllers opt into JWT explicitly; MVC actions use the Identity cookie.
+
+        // Refuses a departmental administrator whose account carries no department claim,
+        // instead of letting the list screens fall back to showing every department.
+        options.Filters.Add<CampusConnect.Web.Auth.DepartmentScopeFilter>();
     })
     .ConfigureApiBehaviorOptions(options =>
     {
@@ -456,3 +477,4 @@ finally
 
 /// <summary>Exposed so integration tests can use WebApplicationFactory&lt;Program&gt;.</summary>
 public partial class Program;
+

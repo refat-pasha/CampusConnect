@@ -180,9 +180,28 @@ public sealed class LocalFileStorage : IFileStorage
         }
     }
 
-    /// <summary>Guards against a resolved path escaping the storage root.</summary>
+    /// <summary>
+    /// Guards against a resolved path escaping the storage root.
+    /// <para>
+    /// The separator matters: a bare prefix test accepts <c>C:\storage-evil\x</c> as being
+    /// inside <c>C:\storage</c>. Nothing reachable exploits that today — the only
+    /// request-derived segment is already rejected for <c>..</c> and rooted paths, and stored
+    /// names are server-generated GUIDs — but this is the one guard standing between a future
+    /// caller and traversal, so it should not rely on that.
+    /// </para>
+    /// </summary>
     private static bool IsInsideRoot(string candidate, string root)
-        => candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    {
+        var normalisedRoot = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        var normalisedCandidate = Path.GetFullPath(candidate);
+
+        return normalisedCandidate.Equals(normalisedRoot, StringComparison.OrdinalIgnoreCase)
+            || normalisedCandidate.StartsWith(
+                normalisedRoot + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase);
+    }
 
     private static string GetContentType(string extension) => extension switch
     {

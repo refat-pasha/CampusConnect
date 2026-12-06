@@ -272,13 +272,29 @@ textarea:focus-visible,
     font-size: .92rem;
 }
 
+/* Deliberately the only .badge-soft definition. There used to be a second one further down
+   that set an amber background and a 4px radius; being later in the file it silently won, so
+   every soft badge rendered amber and square instead of the indigo pill below. The amber
+   variant is now its own modifier. */
 .badge-soft {
-    font-size: .78rem;
+    display: inline-block;
+    font-size: .72rem;
     font-weight: 600;
-    padding: .35rem .7rem;
+    padding: .18rem .55rem;
     border-radius: 999px;
     background: #eef2ff;
     color: var(--cc-primary-dark);
+    line-height: 1.4;
+}
+
+.badge-soft-accent {
+    background: #e8f7f0;
+    color: var(--cc-success);
+}
+
+.badge-soft-warn {
+    background: #fff4e5;
+    color: var(--cc-warning);
 }
 
 /* ---------- KPI cards ---------- */
@@ -447,16 +463,6 @@ textarea:focus-visible,
     left: 0;
 }
 
-.badge-soft {
-    display: inline-block;
-    font-size: .68rem;
-    font-weight: 600;
-    padding: .1rem .4rem;
-    border-radius: 4px;
-    background: #fff4e5;
-    color: var(--cc-warning);
-}
-
 /* ---------- Data tables ---------- */
 .data-table {
     margin: 0;
@@ -546,6 +552,35 @@ textarea:focus-visible,
 
 .filter-bar .form-check-label {
     font-size: .88rem;
+}
+
+/* Selects sit in the same row as the search box, so they need the same cap. Without this a
+   department picker stretches to the full container width and pushes the buttons onto their
+   own line. */
+.filter-bar .form-select {
+    max-width: 260px;
+}
+
+/* ---------- Form sections ---------- */
+/* Long forms (semester calendar, student record) are split into labelled groups. A single
+   undivided 20-field grid reads as one wall; the grouping is what makes it scannable. */
+.form-section-title {
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--cc-muted);
+    margin: 1.5rem 0 .75rem;
+}
+
+.form-section-title:first-of-type {
+    margin-top: 0;
+}
+
+.form-divider {
+    border: 0;
+    border-top: 1px solid var(--cc-border);
+    margin: 1.75rem 0 .25rem;
 }
 
 /* ---------- Status pills ---------- */

@@ -79,6 +79,16 @@ public sealed class NoticeFormDto
     /// <summary>Optional expiry. Null means the notice never expires.</summary>
     public DateTime? ExpiresAt { get; set; }
 
+    /// <summary>
+    /// Optional in-app link rendered as an anchor on the notice and the bell.
+    /// <para>
+    /// Must be a site-relative path. Without that restriction a <c>javascript:</c> value is a
+    /// valid URL that Razor HTML-encodes but does not refuse, so a notice authored by a
+    /// compromised registrar session would execute script in every reader's origin.
+    /// </para>
+    /// </summary>
     [StringLength(300)]
+    [RegularExpression("^/(?![/\\\\]).*$",
+        ErrorMessage = "Use an in-app path beginning with a single '/' (for example /Results).")]
     public string? ActionUrl { get; set; }
 }

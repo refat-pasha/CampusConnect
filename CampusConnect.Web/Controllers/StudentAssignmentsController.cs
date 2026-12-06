@@ -187,6 +187,10 @@ public class StudentAssignmentsController : AppControllerBase
             return RedirectToAction(nameof(Index));
         }
 
-        return File(stream, "application/octet-stream", file.OriginalFileName ?? "attachment");
+        // Sanitised like the other download path. ASP.NET Core already quotes and escapes the
+        // Content-Disposition value, so this is not currently exploitable — but the two paths
+        // disagreed, and the helper exists precisely because the raw value was considered
+        // unsafe. One rule for both.
+        return File(stream, "application/octet-stream", SanitiseDownloadName(file.OriginalFileName));
     }
 }

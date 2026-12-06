@@ -71,6 +71,22 @@ public sealed class ExamRepository(AppDbContext db) : IExamRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// The stored offering id for an exam, or null when it does not exist.
+    /// <para>
+    /// A projection of a single column: the ownership check on the edit path needs only this,
+    /// and loading the whole DTO to read one id would pull a join for nothing.
+    /// </para>
+    /// </summary>
+    public Task<Guid?> GetExamOfferingIdAsync(
+        Guid examId,
+        CancellationToken cancellationToken = default)
+        => db.Exams
+            .AsNoTracking()
+            .Where(e => e.Id == examId)
+            .Select(e => (Guid?)e.OfferingId)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<ExistingExamSlotRecord>> GetAllExamSlotsAsync(
         CancellationToken cancellationToken = default)
     {

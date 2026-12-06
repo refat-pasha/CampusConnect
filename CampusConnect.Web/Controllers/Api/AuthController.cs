@@ -119,7 +119,33 @@ public class AuthController : ControllerBase
         var stored = await _db.RefreshTokens
             .FirstOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
 
-        if (stored is null || !stored.IsActive)
+        if (stored is null)
+        {
+            return Failure(
+                StatusCodes.Status401Unauthorized, "The refresh token is invalid or has expired.");
+        }
+
+        // Reuse detection. A revoked token being presented means either a replay of a token
+        // that has already been rotated, or a stolen copy being used after the legitimate
+        // client consumed it. Neither can be distinguished, and both warrant the same
+        // response: revoke the whole family so the attacker's working token dies too.
+        //
+        // This is what ReplacedByTokenId was declared for. It was never written, so the
+        // documented detection never fired: an attacker could rotate a stolen token and keep
+        // refreshing indefinitely while the real user merely re-authenticated.
+        if (stored.RevokedAt is not null)
+        {
+            await RevokeAllForUserAsync(stored.UserId, cancellationToken);
+
+            _logger.LogWarning(
+                "Refresh token reuse detected for user {UserId}. All tokens revoked.",
+                stored.UserId);
+
+            return Failure(
+                StatusCodes.Status401Unauthorized, "The refresh token is invalid or has expired.");
+        }
+
+        if (!stored.IsActive)
         {
             return Failure(
                 StatusCodes.Status401Unauthorized, "The refresh token is invalid or has expired.");
@@ -132,9 +158,25 @@ public class AuthController : ControllerBase
         }
 
         stored.RevokedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(cancellationToken);
 
-        return await IssueTokensAsync(user, cancellationToken);
+        // The rotation is recorded in the same unit of work, so the old token's
+        // ReplacedByTokenId points at a token that actually exists.
+        return await IssueTokensAsync(user, cancellationToken, rotateFrom: stored);
+    }
+
+    /// <summary>Revokes every outstanding refresh token for a user.</summary>
+    private async Task RevokeAllForUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var live = await _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var token in live)
+        {
+            token.RevokedAt = DateTime.UtcNow;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Revokes every refresh token for the authenticated user (sign-out-all-devices).</summary>
@@ -162,9 +204,15 @@ public class AuthController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Issues an access/refresh pair. When <paramref name="rotateFrom"/> is supplied the old
+    /// token's <c>ReplacedByTokenId</c> is linked to the new one, which is what makes reuse of
+    /// a retired token detectable on the next refresh.
+    /// </summary>
     private async Task<IActionResult> IssueTokensAsync(
         ApplicationUser user,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        RefreshToken? rotateFrom = null)
     {
         var principal = await user.CreateClaimsPrincipalAsync(_userManager);
         var accessToken = _tokenService.CreateAccessToken(principal, out var accessExpiry);
@@ -172,7 +220,7 @@ public class AuthController : ControllerBase
         var (refreshToken, refreshHash) = _tokenService.CreateRefreshToken();
         var refreshExpiry = DateTime.UtcNow.AddDays(7);
 
-        _db.RefreshTokens.Add(new RefreshToken
+        var newToken = new RefreshToken
         {
             UserId = user.Id,
             TokenHash = refreshHash,
@@ -180,7 +228,14 @@ public class AuthController : ControllerBase
             CreatedAtUtc = DateTime.UtcNow,
             CreatedByIp = HttpContext.Connection.RemoteIpAddress?.ToString(),
             UserAgent = Request.Headers.UserAgent.ToString()
-        });
+        };
+
+        _db.RefreshTokens.Add(newToken);
+
+        if (rotateFrom is not null)
+        {
+            rotateFrom.ReplacedByTokenId = newToken.Id;
+        }
 
         user.LastLoginAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);

@@ -58,6 +58,33 @@ public sealed class ExamService(
                 Error.Forbidden("not_offering_teacher", "You are not the teacher for this course section."));
         }
 
+        // An edit must also be checked against the exam's OWN offering, not just the one the
+        // form claims. Both ids arrive from the client: checking only form.OfferingId let any
+        // teacher retitle, reschedule, cancel or publish an exam belonging to a section they do
+        // not teach, simply by posting that exam's id alongside an offering id they do own.
+        // The assignment module already branches this way on its edit path; exams did not.
+        if (form.Id is { } editingExamId)
+        {
+            var target = await _repository.GetExamOfferingIdAsync(editingExamId, cancellationToken);
+
+            if (target is null)
+            {
+                return Result<ExamDto>.Fail(
+                    Error.NotFound("exam_not_found", "That exam was not found."));
+            }
+
+            if (target != form.OfferingId
+                || !await _repository.IsTeacherOwnerOfOfferingAsync(teacherId, target.Value, cancellationToken))
+            {
+                _logger.LogWarning(
+                    "Teacher {TeacherId} tried to edit exam {ExamId} belonging to another section.",
+                    teacherId, editingExamId);
+
+                return Result<ExamDto>.Fail(Error.Forbidden(
+                    "not_exam_owner", "You are not the teacher for the section this exam belongs to."));
+            }
+        }
+
         var existing = await _repository.GetAllExamSlotsAsync(cancellationToken);
 
         var decision = ExamConflictDetector.Evaluate(new ExamScheduleRequest(
