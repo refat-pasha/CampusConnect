@@ -76,8 +76,14 @@ jobs:
           MSSQL_PID: "Developer"
         ports:
           - 1433:1433
+        # --health-cmd, not --health-check: there is no --health-check flag, so `docker create`
+        # exited 125 ("unknown flag") during container init and this whole job failed before a
+        # single step ran. That is why the migration job was red rather than what it claims to
+        # verify. The flag must also keep the CMD-SHELL wrapper, because the `|| exit 1` needs a
+        # shell to mean anything.
         options: >-
-          --health-check "CMD-SHELL /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnlyPassword!2026 -C -Q 'SELECT 1' || exit 1"
+          --health-cmd "CMD-SHELL /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnlyPassword!2026 -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
           --health-start-period 30s
           --health-timeout 5s
           --health-retries 12

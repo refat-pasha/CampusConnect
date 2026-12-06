@@ -1,5 +1,6 @@
 namespace CampusConnect.Application.Services.Analytics;
 
+using CampusConnect.Application.Common;
 using CampusConnect.Application.DTOs.Analytics;
 using CampusConnect.Application.Interfaces;
 using CampusConnect.Application.Interfaces.Repositories;
@@ -500,7 +501,7 @@ public sealed class DashboardService(
             new()
             {
                 Label = "Fee balance",
-                Value = totals.FeeBalance.ToString("C0"),
+                Value = MoneyFormat.Display(totals.FeeBalance),
                 Detail = totals.FeeBalance <= 0m ? "nothing outstanding" : "due to the finance office",
                 Tone = totals.FeeBalance <= 0m ? "success" : "danger",
                 Icon = "¤"
@@ -554,7 +555,7 @@ public sealed class DashboardService(
             new()
             {
                 Label = "Billed",
-                Value = totals.Billed.ToString("C0"),
+                Value = MoneyFormat.Display(totals.Billed),
                 Detail = $"{totals.Discounted:C0} waived in scholarships",
                 Tone = "neutral",
                 Icon = "▤"
@@ -562,7 +563,7 @@ public sealed class DashboardService(
             new()
             {
                 Label = "Collected",
-                Value = totals.Collected.ToString("C0"),
+                Value = MoneyFormat.Display(totals.Collected),
                 Detail = $"{collectionRate:0.#}% of collectible",
                 Tone = "success",
                 Icon = "✓"
@@ -570,7 +571,7 @@ public sealed class DashboardService(
             new()
             {
                 Label = "Outstanding",
-                Value = totals.Outstanding.ToString("C0"),
+                Value = MoneyFormat.Display(totals.Outstanding),
                 Detail = $"{totals.SheetsOutstanding:N0} unsettled sheets",
                 Tone = totals.Outstanding > 0m ? "danger" : "success",
                 Icon = "!"
@@ -652,3 +653,5 @@ public sealed class DashboardService(
             .ToList();
     }
 }
+
+
