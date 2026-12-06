@@ -1,0 +1,106 @@
+@model CampusConnect.Web.ViewModels.Assignments.AssignmentFormViewModel
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@(Model.Form.Id is null ? "New assignment" : "Edit assignment")</h1>
+        <p class="page-subtitle">Students see this the moment it is saved and published.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back</a>
+</div>
+
+<div class="panel">
+    <div class="panel-body">
+        @* Read from the model, not the query string: the Edit link carries the id as a
+           route value, so a query-string read would silently create a duplicate. *@
+        <form asp-action="Save" method="post" enctype="multipart/form-data"
+              class="needs-validation" novalidate>
+            <input type="hidden" asp-for="Form.Id" />
+            <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.OfferingId" class="form-label"></label>
+                    <select asp-for="Form.OfferingId"
+                            asp-items="@(Model.Offerings.Select(o => new SelectListItem
+                            {
+                                Value = o.Id.ToString(),
+                                Text = $"{o.CourseCode} · Section {o.SectionCode} · {o.EnrolledCount} enrolled"
+                            }))"
+                            class="form-select" required>
+                        <option value="">Choose a section…</option>
+                    </select>
+                    <span asp-validation-for="Form.OfferingId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.Title" class="form-label"></label>
+                    <input asp-for="Form.Title" class="form-control" autofocus required
+                           maxlength="200" />
+                    <span asp-validation-for="Form.Title" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Form.Description" class="form-label"></label>
+                    <textarea asp-for="Form.Description" class="form-control" rows="3"
+                              maxlength="2000"></textarea>
+                    <span asp-validation-for="Form.Description" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.DueAt" class="form-label"></label>
+                    <input asp-for="Form.DueAt" type="datetime-local" class="form-control" required />
+                    <span asp-validation-for="Form.DueAt" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label asp-for="Form.MaxMarks" class="form-label"></label>
+                    <input asp-for="Form.MaxMarks" type="number" step="0.5" min="0.01"
+                           class="form-control" required />
+                    <span asp-validation-for="Form.MaxMarks" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <label for="attachment" class="form-label">Attachment (optional)</label>
+                    <input type="file" id="attachment" name="attachment" class="form-control" />
+                    <div class="rule-hint">
+                        PDF, Word, PowerPoint, images or ZIP. Files are stored outside the
+                        web root and served only through an authorized download.
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <div class="form-check">
+                        <input asp-for="Form.AllowsLateSubmission" class="form-check-input" />
+                        <label asp-for="Form.AllowsLateSubmission" class="form-check-label"></label>
+                    </div>
+                    <div class="form-check">
+                        <input asp-for="Form.IsGraded" class="form-check-input" />
+                        <label asp-for="Form.IsGraded" class="form-check-label"></label>
+                    </div>
+                    <div class="form-check">
+                        <input asp-for="Form.IsPublished" class="form-check-input" />
+                        <label asp-for="Form.IsPublished" class="form-check-label"></label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save assignment</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

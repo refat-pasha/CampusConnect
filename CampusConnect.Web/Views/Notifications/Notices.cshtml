@@ -1,0 +1,84 @@
+@model IReadOnlyList<CampusConnect.Application.DTOs.Communication.NoticeDto>
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Notices</h1>
+        <p class="page-subtitle">Every notice posted, live or expired.</p>
+    </div>
+    <a asp-action="Compose" class="btn btn-primary">Post notice</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No notices",
+                         "Post a notice to reach students, teachers or staff."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Posted notices</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Title</th>
+                        <th scope="col">Audience</th>
+                        <th scope="col">Severity</th>
+                        <th scope="col">Published</th>
+                        <th scope="col">Expires</th>
+                        <th scope="col" class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var notice in Model)
+                    {
+                        <tr>
+                            <th scope="row" data-label="Title">
+                                @notice.Title
+                                <div class="rule-hint">@notice.Body</div>
+                            </th>
+                            <td data-label="Audience">@notice.Audience</td>
+                            <td data-label="Severity">@notice.Severity</td>
+                            <td data-label="Published">@notice.PublishedAt.ToLocalTime().ToString("dd MMM yyyy")</td>
+                            <td data-label="Expires">
+                                @if (notice.ExpiresAt is { } exp)
+                                {
+                                    <span class="@(exp > DateTime.UtcNow ? "" : "text-muted")">
+                                        @exp.ToLocalTime().ToString("dd MMM yyyy")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Never</span>
+                                }
+                            </td>
+                            <td class="text-end" data-label="Action">
+                                <form asp-action="Withdraw" method="post" class="d-inline">
+                                    <input type="hidden" name="noticeId" value="@notice.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            onclick="return confirm('Withdraw this notice? It will disappear from every feed.');">
+                                        Withdraw
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

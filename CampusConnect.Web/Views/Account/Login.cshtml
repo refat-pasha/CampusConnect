@@ -1,0 +1,41 @@
+﻿@model LoginViewModel
+@{
+    Layout = "_AuthLayout";
+}
+
+<form asp-controller="Account" asp-action="Login" method="post" class="needs-validation" novalidate>
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
+
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" autocomplete="username"
+               autofocus required />
+        <span asp-validation-for="Email" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" required />
+        <span asp-validation-for="Password" class="text-danger small"></span>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="form-check">
+            <input asp-for="RememberMe" class="form-check-input" />
+            <label asp-for="RememberMe" class="form-check-label small"></label>
+        </div>
+        <a asp-controller="Account" asp-action="ForgotPassword" class="small">Forgot password?</a>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+</form>
+
+<p class="text-center small mt-4 mb-0">
+    Need an account? <a asp-controller="Account" asp-action="Register">Register</a>
+</p>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

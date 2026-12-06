@@ -1,0 +1,201 @@
+@model CampusConnect.Web.ViewModels.Attendance.AttendanceSheetViewModel
+@using CampusConnect.Domain.Enums
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Take attendance</h1>
+        <p class="page-subtitle">
+            @Model.Sheet.CourseCode · Section @Model.Sheet.SectionCode ·
+            @Model.Sheet.SessionDate.ToString("dddd, dd MMM yyyy")
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">All sections</a>
+</div>
+
+@* A finalized sheet is signed off; re-saving it must be a deliberate act. *@
+@if (Model.Sheet.IsFinalized)
+{
+    <div class="alert alert-warning" role="alert">
+        This sheet was finalized. Re-open it to correct a record before the next session.
+    </div>
+}
+
+@if (Model.Sheet.Rows.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No students registered",
+                         "Nobody is actively registered for this section, so there is no roster to mark."))" />
+        </div>
+    </div>
+}
+else
+{
+    <form asp-action="Save" asp-route-offeringId="@Model.Sheet.OfferingId" method="post">
+        <input type="hidden" asp-for="Form.SessionId" />
+        <input type="hidden" asp-for="Form.SessionDate" />
+
+        <div class="panel">
+            <div class="panel-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>@Model.Sheet.Rows.Count student(s) · @Model.Sheet.SessionsHeld session(s) held so far</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-mark-all="Present">
+                    Mark all present
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table data-table">
+                    <caption class="visually-hidden">Attendance sheet</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Student</th>
+                            <th scope="col" class="text-end">Course %</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Sheet.Rows.Count; i++)
+                        {
+                            var row = Model.Sheet.Rows[i];
+
+                            // The "Form." prefix is required: the action binds an
+                            // AttendanceSheetFormDto parameter, so the field names must match
+                            // that parameter's property path or model binding silently drops
+                            // them and the sheet saves with zero records.
+                            var prefix = $"Form.Entries[{i}]";
+
+                            <tr>
+                                <th scope="row" data-label="Student">
+                                    <input type="hidden" name="@(prefix).RegistrationId" value="@row.RegistrationId" />
+                                    @row.StudentName
+                                    <div class="rule-hint">@row.StudentNumber</div>
+                                </th>
+                                <td class="text-end" data-label="Course %">
+                                    @row.CoursePercentage.ToString("0.##")%
+                                </td>
+                                <td data-label="Status">
+                                    @* Radios rather than a select, so one click marks a student
+                                       and the whole column can be swept at once. *@
+                                    <div class="btn-group btn-group-sm" role="group"
+                                         aria-label="Attendance status for @row.StudentName">
+                                        @foreach (var status in new[]
+                                        {
+                                            AttendanceStatus.Present, AttendanceStatus.Absent,
+                                            AttendanceStatus.Late, AttendanceStatus.Excused
+                                        })
+                                        {
+                                            var isChecked = row.Status == status;
+                                            <input class="btn-check" type="radio"
+                                                   name="@(prefix).Status"
+                                                   id="status-@i-@status"
+                                                   value="@status"
+                                                   checked="@isChecked" />
+                                            <label class="btn btn-outline-secondary"
+                                                   for="status-@i-@status">@status</label>
+                                        }
+                                    </div>
+                                </td>
+                                <td data-label="Remarks">
+                                    <input class="form-control form-control-sm"
+                                           name="@(prefix).Remarks"
+                                           value="@row.Remarks"
+                                           placeholder="optional"
+                                           maxlength="200" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="panel-body d-flex gap-3 flex-wrap align-items-center">
+                <button type="submit" class="btn btn-primary">Save attendance</button>
+
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" asp-for="Form.IsFinalized"
+                           id="finalize" />
+                    <label class="form-check-label" for="finalize">Finalize this sheet</label>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    @* Past sessions for this section, so any date can be re-opened and corrected. *@
+    @if (Model.History.Count > 0)
+    {
+        <h2 class="section-heading">Previous sessions</h2>
+
+        <div class="panel">
+            <div class="table-responsive">
+                <table class="table data-table">
+                    <caption class="visually-hidden">Attendance history</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Time</th>
+                            <th scope="col" class="text-end">Present</th>
+                            <th scope="col" class="text-end">Absent</th>
+                            <th scope="col" class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var session in Model.History)
+                        {
+                            <tr>
+                                <th scope="row" data-label="Date">
+                                    @session.SessionDate.ToString("dd MMM yyyy")
+                                    @if (session.IsFinalized)
+                                    {
+                                        <span class="badge-soft ms-1">finalized</span>
+                                    }
+                                </th>
+                                <td data-label="Time">@session.TimeRange</td>
+                                <td class="text-end" data-label="Present">@session.PresentCount</td>
+                                <td class="text-end" data-label="Absent">@session.AbsentCount</td>
+                                <td class="text-end" data-label="Actions">
+                                    <a class="btn btn-sm btn-outline-secondary"
+                                       asp-action="Take"
+                                       asp-route-offeringId="@Model.Sheet.OfferingId"
+                                       asp-route-date="@session.SessionDate.ToString("yyyy-MM-dd")">
+                                        Open
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        // "Mark all present" clears the tedium of a full class. Scoped to this sheet's radio
+        // groups by the name suffix, so it cannot touch another form on the page.
+        document.querySelectorAll('[data-mark-all]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var wanted = button.dataset.markAll;
+
+                document
+                    .querySelectorAll('input[type="radio"][name$=".Status"]')
+                    .forEach(function (radio) {
+                        if (radio.value === wanted) {
+                            radio.checked = true;
+                        }
+                    });
+            });
+        });
+    </script>
+}

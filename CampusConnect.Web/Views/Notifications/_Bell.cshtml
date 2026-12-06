@@ -1,0 +1,52 @@
+@model CampusConnect.Application.DTOs.Communication.NotificationFeedDto
+
+@* The bell dropdown. Rendered on demand so an unread count is a live query rather than a
+   value baked into every page at render time — which would be stale the moment anything was
+   published. *@
+<div class="notification-bell">
+    <button class="btn btn-icon position-relative" type="button" id="notifBell"
+            data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+        <span aria-hidden="true">🔔</span>
+        @if (Model.UnreadTotal > 0)
+        {
+            <span class="badge rounded-pill text-bg-danger notif-badge"
+                  id="notifBadge"
+                  aria-label="@Model.UnreadTotal unread notifications">@Model.UnreadTotal</span>
+        }
+        else
+        {
+            <span class="notif-badge d-none" id="notifBadge"></span>
+        }
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end notification-menu" aria-labelledby="notifBell">
+        <div class="notification-menu-header">
+            <strong>Notifications</strong>
+            <a asp-controller="Notifications" asp-action="Index" class="small">View all</a>
+        </div>
+
+        @if (Model.Notifications.Count == 0)
+        {
+            <div class="notification-empty">
+                <p class="mb-0">Nothing yet.</p>
+            </div>
+        }
+        else
+        {
+            <ul class="notification-list list-unstyled mb-0">
+                @foreach (var n in Model.Notifications)
+                {
+                    <li class="notification-item @(n.IsRead ? "" : "is-unread")">
+                        <a href="@(n.ActionUrl ?? "/Notifications")" class="notification-link">
+                            <span class="notification-title">@n.Title</span>
+                            <span class="notification-message">@n.Message</span>
+                            <time datetime="@n.CreatedAt.ToString("o")">
+                                @n.CreatedAt.ToLocalTime().ToString("dd MMM HH:mm")
+                            </time>
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

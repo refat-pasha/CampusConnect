@@ -1,0 +1,34 @@
+﻿@model ErrorViewModel
+@{
+    ViewData["Title"] = "Something went wrong";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Something went wrong</h1>
+        <p class="page-subtitle">The error has been logged and our team has been notified.</p>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-body">
+        <p class="mb-3">
+            An unexpected error occurred while processing your request. Please try again,
+            and if the problem continues, contact support with the reference below.
+        </p>
+
+        @if (!string.IsNullOrWhiteSpace(Model?.CorrelationId))
+        {
+            <p class="mb-1 text-muted small mb-0">
+                Reference:
+                <code class="fw-semibold">@Model.CorrelationId</code>
+            </p>
+        }
+
+        <div class="mt-3">
+            <a class="btn btn-primary" asp-controller="Home" asp-action="Index">
+                <span aria-hidden="true">←</span> Back to dashboard
+            </a>
+        </div>
+    </div>
+</div>

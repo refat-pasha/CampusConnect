@@ -1,0 +1,214 @@
+/* Dashboard (Phase 12). Reuses the site-wide custom properties declared in site.css, so the
+   dashboard inherits the same theme and needs no colours of its own. */
+
+.dash-header {
+    margin-bottom: 1.25rem;
+}
+
+.page-title {
+    font-size: 1.5rem;
+    font-weight: 650;
+    margin: 0;
+}
+
+.page-subtitle {
+    color: var(--cc-muted);
+    margin: 0.35rem 0 0;
+    font-size: 0.925rem;
+}
+
+/* Tiles collapse 4 -> 2 -> 1 as width shrinks, so a 375px phone shows one readable card per
+   row rather than four cramped ones. */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.kpi-card {
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius);
+    box-shadow: var(--cc-shadow);
+    padding: 1.1rem 1.25rem;
+    /* Tone is carried by a left edge rather than a full fill: a coloured background large
+       enough to hold this text would fail contrast at the smaller breakpoint sizes. */
+    border-left: 4px solid var(--cc-muted);
+}
+
+.kpi-success { border-left-color: var(--cc-success); }
+.kpi-warning { border-left-color: var(--cc-warning); }
+.kpi-danger  { border-left-color: var(--cc-danger); }
+.kpi-info    { border-left-color: var(--cc-primary); }
+.kpi-neutral { border-left-color: var(--cc-border); }
+
+.kpi-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.kpi-icon {
+    color: var(--cc-muted);
+    font-size: 0.9rem;
+}
+
+.kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--cc-muted);
+    margin: 0;
+}
+
+.kpi-value {
+    font-size: 1.85rem;
+    font-weight: 680;
+    line-height: 1.15;
+    margin: 0;
+    /* Long currency values must wrap rather than widen the card and break the grid. */
+    overflow-wrap: anywhere;
+}
+
+.kpi-detail {
+    margin: 0.3rem 0 0;
+    font-size: 0.82rem;
+    color: var(--cc-muted);
+}
+
+.chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.chart-card {
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius);
+    box-shadow: var(--cc-shadow);
+    padding: 1.1rem 1.25rem 1.35rem;
+    margin: 0;
+    min-width: 0;
+}
+
+.chart-title {
+    font-size: 0.95rem;
+    font-weight: 620;
+    margin-bottom: 0.85rem;
+    color: var(--cc-text);
+}
+
+/* Fixed height keeps every card in the row aligned regardless of the dataset. The canvas is
+   responsive inside it, so a resize still reflows correctly. */
+.chart-canvas-wrap {
+    position: relative;
+    height: 260px;
+}
+
+.chart-empty {
+    color: var(--cc-muted);
+    font-size: 0.875rem;
+    text-align: center;
+    margin: 0;
+    padding: 2.5rem 0.5rem;
+}
+
+.section-title {
+    font-size: 1.05rem;
+    font-weight: 620;
+    margin: 0 0 0.75rem;
+}
+
+.upcoming-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--cc-surface);
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-radius);
+    box-shadow: var(--cc-shadow);
+    overflow: hidden;
+}
+
+.upcoming-row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem 1.1rem;
+    border-bottom: 1px solid var(--cc-border);
+}
+
+.upcoming-row:last-child {
+    border-bottom: none;
+}
+
+.upcoming-row.is-overdue {
+    background: rgba(214, 69, 69, 0.06);
+}
+
+.upcoming-kind {
+    font-size: 0.7rem;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--cc-muted);
+    border: 1px solid var(--cc-border);
+    border-radius: 999px;
+    padding: 0.15rem 0.55rem;
+    white-space: nowrap;
+}
+
+.upcoming-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.upcoming-title {
+    font-weight: 560;
+    /* Long assignment titles would otherwise force the row wider than the card. */
+    overflow-wrap: anywhere;
+}
+
+.upcoming-subtitle {
+    font-size: 0.82rem;
+    color: var(--cc-muted);
+}
+
+.upcoming-when {
+    font-size: 0.85rem;
+    color: var(--cc-muted);
+    white-space: nowrap;
+}
+
+.upcoming-row.is-overdue .upcoming-when {
+    color: var(--cc-danger);
+    font-weight: 600;
+}
+
+/* Narrow screens: stack the deadline list so the date sits under the title instead of
+   squeezing it into an unreadable single line. */
+@media (max-width: 576px) {
+    .upcoming-row {
+        flex-wrap: wrap;
+    }
+
+    .upcoming-when {
+        width: 100%;
+        padding-left: 0.1rem;
+    }
+
+    .kpi-value {
+        font-size: 1.6rem;
+    }
+
+    .chart-canvas-wrap {
+        height: 220px;
+    }
+}

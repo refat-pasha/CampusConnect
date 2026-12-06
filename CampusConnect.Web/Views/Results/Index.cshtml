@@ -1,0 +1,141 @@
+@model CampusConnect.Application.DTOs.Exams.TranscriptDto
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">My results</h1>
+        <p class="page-subtitle">
+            @Model.StudentNumber · @Model.StudentName · @Model.ProgramName
+        </p>
+    </div>
+</div>
+
+@* Null rather than 0.00 when nothing is published: "no results yet" is not "an average of
+   zero", and a student must never see a grade they have not earned. *@
+<div class="kpi-grid">
+    <article class="kpi-card">
+        <span class="kpi-label">Cumulative GPA</span>
+        <span class="kpi-value">
+            @(Model.CumulativeGpa is { } cgpa ? cgpa.ToString("0.00") : "—")
+        </span>
+        <span class="kpi-hint">credit-weighted</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Credits earned</span>
+        <span class="kpi-value">@Model.EarnedCredits.ToString("0.##")</span>
+        <span class="kpi-hint">of @Model.TotalCreditsRequired.ToString("0.##") required</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Credits attempted</span>
+        <span class="kpi-value">@Model.AttemptedCredits.ToString("0.##")</span>
+        <span class="kpi-hint">includes failed attempts</span>
+    </article>
+
+    <article class="kpi-card">
+        <span class="kpi-label">Degree progress</span>
+        <span class="kpi-value">
+            @(Model.CompletionPercentage is { } pct ? $"{pct:0.##}%" : "—")
+        </span>
+        <span class="kpi-hint">@Model.DepartmentName</span>
+    </article>
+</div>
+
+@if (Model.CompletionPercentage is { } progress)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <div class="progress-bar" role="progressbar"
+                 aria-valuenow="@progress.ToString("0")"
+                 aria-valuemin="0" aria-valuemax="100"
+                 aria-label="Degree completion">
+                <span style="width: @Math.Min(100m, progress).ToString("0.##")%"></span>
+            </div>
+            <div class="rule-hint mt-2">
+                @Model.EarnedCredits.ToString("0.##") of @Model.TotalCreditsRequired.ToString("0.##")
+                credits completed
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.Semesters.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No published results",
+                         "Results appear here once the registrar has published them."))" />
+        </div>
+    </div>
+}
+else
+{
+    @foreach (var semester in Model.Semesters)
+    {
+        <h2 class="section-heading">
+            @semester.SemesterName
+            <span class="rule-hint">
+                GPA @(semester.SemesterGpa is { } g ? g.ToString("0.00") : "—")
+                · @semester.EarnedCredits.ToString("0.##") of
+                @semester.AttemptedCredits.ToString("0.##") credits earned
+            </span>
+        </h2>
+
+        <div class="panel">
+            <div class="table-responsive">
+                <table class="table data-table">
+                    <caption class="visually-hidden">Results for @semester.SemesterName</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Course</th>
+                            <th scope="col" class="text-end">Credits</th>
+                            <th scope="col" class="text-end">Total</th>
+                            <th scope="col">Grade</th>
+                            <th scope="col" class="text-end">Grade point</th>
+                            <th scope="col">Outcome</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in semester.Rows)
+                        {
+                            <tr>
+                                <th scope="row" data-label="Course">
+                                    @row.CourseCode
+                                    <div class="rule-hint">@row.CourseTitle · Section @row.SectionCode</div>
+                                </th>
+                                <td class="text-end" data-label="Credits">
+                                    @row.Credits.ToString("0.##")
+                                </td>
+                                <td class="text-end" data-label="Total">
+                                    @row.TotalPercentage.ToString("0.##")%
+                                </td>
+                                <td data-label="Grade">
+                                    <strong>@row.LetterGrade</strong>
+                                </td>
+                                <td class="text-end" data-label="Grade point">
+                                    @(row.GradePoint?.ToString("0.00") ?? "—")
+                                </td>
+                                <td data-label="Outcome">
+                                    @if (row.IsPass)
+                                    {
+                                        <span class="status-pill status-active">Pass</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill status-inactive">Fail</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}

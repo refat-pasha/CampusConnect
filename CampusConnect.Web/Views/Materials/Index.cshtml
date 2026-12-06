@@ -1,0 +1,143 @@
+@model CampusConnect.Application.DTOs.Materials.MaterialBrowsePageDto
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Study materials</h1>
+        <p class="page-subtitle">Lecture notes, past papers and readings for your courses.</p>
+    </div>
+    @if (User.IsInRole(AppRoles.Teacher) || User.IsInRole(AppRoles.SuperAdmin))
+    {
+        <a asp-action="Upload" asp-route-offeringId="@Model.SelectedOfferingId"
+           class="btn btn-primary">Upload material</a>
+    }
+</div>
+
+@if (Model.Offerings.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No courses",
+                         "Materials appear here once you are registered for a course, or teach one."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel mb-3">
+        <div class="panel-body">
+            <form method="get" asp-action="Index" class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="offeringId">Course</label>
+                    <select class="form-select" id="offeringId" name="offeringId">
+                        @foreach (var o in Model.Offerings)
+                        {
+                            <option value="@o.Id" selected="@(o.Id == Model.SelectedOfferingId)">
+                                @o.CourseCode · @o.SectionCode — @o.CourseTitle (@o.MaterialCount)
+                            </option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="search">Search</label>
+                    <input type="search" class="form-control" id="search" name="search"
+                           value="@Model.ActiveSearch" placeholder="title or description" />
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label" for="type">Type</label>
+                    <select class="form-select" id="type" name="type">
+                        <option value="">All types</option>
+                        @foreach (MaterialType t in Enum.GetValues<MaterialType>())
+                        {
+                            <option value="@t" selected="@(Model.TypeFilter == t)">@t</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-1">
+                    <button type="submit" class="btn btn-primary w-100">Go</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @if (Model.Materials.Count == 0)
+    {
+        <div class="panel">
+            <div class="panel-body">
+                <partial name="_EmptyState"
+                         model="@(new EmptyStateViewModel("Nothing here yet",
+                             "Either nothing has been published for this course, or the filters exclude everything."))" />
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="panel">
+            <div class="table-responsive">
+                <table class="table data-table">
+                    <caption class="visually-hidden">Available study materials</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Material</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Audience</th>
+                            <th scope="col" class="text-end">Size</th>
+                            <th scope="col" class="text-end">Downloads</th>
+                            <th scope="col" class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model.Materials)
+                        {
+                            <tr>
+                                <th scope="row" data-label="Material">
+                                    @m.Title
+                                    <div class="rule-hint">@m.FileName</div>
+                                    @if (!string.IsNullOrWhiteSpace(m.Description))
+                                    {
+                                        <div class="text-muted small">@m.Description</div>
+                                    }
+                                </th>
+                                <td data-label="Type">@m.Type</td>
+                                <td data-label="Audience"><span class="rule-hint">@m.Visibility</span></td>
+                                <td class="text-end" data-label="Size">
+                                    @(m.SizeInBytes / 1024.0 < 1024
+                                        ? $"{m.SizeInBytes / 1024.0:0.#} KB"
+                                        : $"{m.SizeInBytes / 1024.0 / 1024.0:0.#} MB")
+                                </td>
+                                <td class="text-end" data-label="Downloads">@m.DownloadCount</td>
+                                <td class="text-end" data-label="Action">
+                                    @* The id identifies the material. The stored file name is
+                                       never placed in a URL. *@
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       asp-action="Download" asp-route-id="@m.Id">
+                                        Download
+                                    </a>
+                                    @if (m.CanManage)
+                                    {
+                                        <form asp-action="Withdraw" method="post" class="d-inline">
+                                            <input type="hidden" name="id" value="@m.Id" />
+                                            <input type="hidden" name="offeringId" value="@m.OfferingId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                    onclick="return confirm('Withdraw this material? It will no longer be downloadable.');">
+                                                Withdraw
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}

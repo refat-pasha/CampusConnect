@@ -1,0 +1,89 @@
+@model IReadOnlyList<CampusConnect.Application.Interfaces.Repositories.PublicationQueueRowDto>
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Result publication</h1>
+        <p class="page-subtitle">
+            Release a section's marks to its students. Publication is what makes a result count
+            toward a CGPA.
+        </p>
+    </div>
+    <a asp-controller="Notifications" asp-action="Compose" class="btn btn-outline-secondary">
+        Post a notice
+    </a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("Nothing to publish",
+                         "Sections appear here once a teacher has entered marks for them."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Result publication queue</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Section</th>
+                        <th scope="col">Teacher</th>
+                        <th scope="col" class="text-end">Students</th>
+                        <th scope="col" class="text-end">Awaiting</th>
+                        <th scope="col" class="text-end">Published</th>
+                        <th scope="col" class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model)
+                    {
+                        <tr>
+                            <th scope="row" data-label="Section">
+                                @row.CourseCode · Section @row.SectionCode
+                                <div class="rule-hint">@row.CourseTitle</div>
+                            </th>
+                            <td data-label="Teacher">@row.TeacherName</td>
+                            <td class="text-end" data-label="Students">@row.StudentCount</td>
+                            <td class="text-end" data-label="Awaiting">
+                                @(row.PendingCount > 0
+                                    ? row.PendingCount.ToString()
+                                    : "—")
+                            </td>
+                            <td class="text-end" data-label="Published">@row.PublishedCount</td>
+                            <td class="text-end" data-label="Action">
+                                @if (row.PendingCount > 0)
+                                {
+                                    <form asp-action="Publish" method="post" class="d-inline">
+                                        <input type="hidden" name="offeringId" value="@row.OfferingId" />
+                                        <button type="submit" class="btn btn-sm btn-primary"
+                                                onclick="return confirm('Publish @row.PendingCount result(s) for @row.CourseCode section @row.SectionCode? This releases the marks to students and cannot be undone.');">
+                                            Publish @row.PendingCount
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="rule-hint">Fully published</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

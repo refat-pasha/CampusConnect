@@ -1,0 +1,53 @@
+# Keep the build context small and free of anything that could carry a secret.
+#
+# Without this, a COPY . . in the Dockerfile would send build output, logs and
+# any local .env file into the daemon — including on a machine that has run the
+# app with real credentials.
+
+# Build output and intermediates
+**/bin/
+**/obj/
+**/out/
+
+# Local secrets
+.env
+**/.env
+**/*.env.local
+**/user-secrets.json
+
+# Test and coverage artefacts
+**/TestResults/
+**/coverage/
+**/*.trx
+**/coverage.cobertura.xml
+coverage-run.log
+
+# Logs written at runtime
+**/logs/
+*.log
+
+# Local uploads. The container uses a named volume instead.
+storage/
+
+# Tooling and editor state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Version control and CI
+.git/
+.gitignore
+.github/
+
+# Documentation is not needed to build or run the app.
+docs/
+*.md
+!README.md
+
+# Docker's own files — copying these into the image is a classic self-reference bug.
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose.*.yml

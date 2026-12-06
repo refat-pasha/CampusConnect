@@ -1,0 +1,39 @@
+﻿@inject IWebHostEnvironment HostEnvironment
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · CampusConnect</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+    <main class="auth-shell" role="main">
+        <section class="auth-card">
+            <header class="auth-brand">
+                <span class="brand-mark" aria-hidden="true">CC</span>
+                <div>
+                    <strong>CampusConnect</strong>
+                    <small>University ERP &amp; Student Portal</small>
+                </div>
+            </header>
+
+            <h1 class="auth-title">@ViewData["Title"]</h1>
+
+            @if (TempData["StatusMessage"] is string status)
+            {
+                <div class="alert alert-success py-2" role="status">@status</div>
+            }
+
+            @RenderBody()
+        </section>
+    </main>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery-validation-unobtrusive.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

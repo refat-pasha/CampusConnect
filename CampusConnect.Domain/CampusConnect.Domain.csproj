@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>CampusConnect.Domain</RootNamespace>
+    <AssemblyName>CampusConnect.Domain</AssemblyName>
+  </PropertyGroup>
+
+  <!--
+    CampusConnect.Domain intentionally has NO PackageReference items.
+    It is a pure business layer: entities, enums, value objects and exceptions.
+    Any framework package here would break the Clean Architecture dependency rule
+    and is caught by CleanArchitectureTests in CampusConnect.Tests.
+  -->
+
+</Project>

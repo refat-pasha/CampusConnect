@@ -1,0 +1,13 @@
+﻿@{
+    Layout = "_AuthLayout";
+}
+
+<div class="text-center">
+    <p class="text-danger mb-3" style="font-size:2.5rem; line-height:1;" aria-hidden="true">&times;</p>
+    <p class="text-muted small mb-4">
+        This confirmation link is invalid or has already been used.
+    </p>
+    <a asp-controller="Account" asp-action="Login" class="btn btn-outline-primary w-100">
+        Back to sign in
+    </a>
+</div>

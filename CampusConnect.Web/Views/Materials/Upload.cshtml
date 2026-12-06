@@ -1,0 +1,102 @@
+@model CampusConnect.Web.ViewModels.Materials.MaterialUploadViewModel
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Upload material</h1>
+        <p class="page-subtitle">
+            Files are stored under a randomised name outside the web root and are only
+            reachable through an authorised download.
+        </p>
+    </div>
+    <a asp-action="Index" asp-route-offeringId="@Model.SelectedOfferingId"
+       class="btn btn-outline-secondary">Back to materials</a>
+</div>
+
+@if (Model.Offerings.Count == 0)
+{
+    <div class="panel">
+        <div class="panel-body">
+            <partial name="_EmptyState"
+                     model="@(new EmptyStateViewModel("No sections",
+                         "You can only upload material for a course section you teach."))" />
+        </div>
+    </div>
+}
+else
+{
+    <div class="panel">
+        <div class="panel-body">
+            @* enctype is required: without it the browser sends the filename only and the
+               file never reaches the action. *@
+            <form asp-action="Upload" method="post" enctype="multipart/form-data" class="row g-3">
+                <input type="hidden" name="__RequestVerificationToken" />
+
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Form_OfferingId">Course section</label>
+                    <select class="form-select" id="Form_OfferingId" name="Form.OfferingId" required>
+                        @foreach (var o in Model.Offerings)
+                        {
+                            <option value="@o.Id" selected="@(o.Id == Model.SelectedOfferingId)">
+                                @o.CourseCode · @o.SectionCode — @o.CourseTitle
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Form_Type">Type</label>
+                    <select class="form-select" id="Form_Type" name="Form.Type">
+                        @foreach (var t in Enum.GetValues<MaterialType>())
+                        {
+                            <option value="@t" selected="@(Model.Form.Type == t)">@t</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label" for="Form_Title">Title</label>
+                    <input class="form-control" id="Form_Title" name="Form.Title" maxlength="200"
+                           value="@Model.Form.Title" required />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label" for="Form_Description">Description</label>
+                    <textarea class="form-control" id="Form_Description" name="Form.Description"
+                              rows="3" maxlength="1000">@Model.Form.Description</textarea>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="Form_Visibility">Audience</label>
+                    <select class="form-select" id="Form_Visibility" name="Form.Visibility">
+                        @foreach (var v in Enum.GetValues<MaterialVisibility>())
+                        {
+                            <option value="@v" selected="@(Model.Form.Visibility == v)">@v</option>
+                        }
+                    </select>
+                    <div class="form-text">
+                        EnrolledOnly is the safe default: only students on the course roll, and
+                        its teacher, can open the file.
+                    </div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label class="form-label" for="File">File</label>
+                    <input class="form-control" type="file" id="File" name="file" required />
+                    <div class="form-text">
+                        PDF, Office documents, images or zip. Up to 20&nbsp;MB. The file's
+                        contents are checked, not just its extension.
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">Publish material</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

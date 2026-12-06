@@ -1,0 +1,255 @@
+﻿@inject IWebHostEnvironment HostEnvironment
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · CampusConnect</title>
+    <meta name="description" content="CampusConnect — University ERP and Student Portal" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/notifications.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/audit.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/CampusConnect.Web.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="app-shell">
+        <!-- Sidebar: becomes an off-canvas drawer below 992px -->
+        <aside class="app-sidebar" id="appSidebar" aria-label="Main navigation">
+            <div class="sidebar-brand">
+                <span class="brand-mark" aria-hidden="true">CC</span>
+                <span class="brand-text">
+                    <strong>CampusConnect</strong>
+                    <small>University ERP</small>
+                </span>
+            </div>
+
+            <nav class="sidebar-nav">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    @* The dashboard resolves its own variant from the signed-in role, so there is one link for
+                       every role rather than a role-specific target in the URL. *@
+                    <a class="nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Dashboard" ? "active" : null)"
+                       asp-controller="Dashboard" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">▦</span> Dashboard
+                    </a>
+
+                    <span class="nav-section">Phase 2 · Authenticated</span>
+
+                    <a class="nav-link" asp-controller="Account" asp-action="ChangePassword">
+                        <span class="nav-icon" aria-hidden="true">⚿</span> Change password
+                    </a>
+                }
+                else
+                {
+                    <span class="nav-section">CampusConnect</span>
+                }
+
+                @if (User.IsInRole(AppRoles.Student))
+                {
+                    <span class="nav-section">Phase 4 &amp; 5 · Teaching</span>
+
+                    <a class="nav-link" asp-controller="Registration" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">✎</span> Register courses
+                    </a>
+                }
+
+                @if (User.IsInRole(AppRoles.Teacher))
+                {
+                    <a class="nav-link" asp-controller="Timetable" asp-action="Teacher">
+                        <span class="nav-icon" aria-hidden="true">▤</span> My teaching timetable
+                    </a>
+                    <a class="nav-link" asp-controller="Attendance" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">✓</span> Take attendance
+                    </a>
+                    <a class="nav-link" asp-controller="Materials" asp-action="Upload">
+                        <span class="nav-icon" aria-hidden="true">▤</span> Study materials
+                    </a>
+                    <a class="nav-link" asp-controller="Assignments" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">✎</span> Assignments
+                    </a>
+                    <a class="nav-link" asp-controller="Exams" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◷</span> Exams
+                    </a>
+                }
+
+                @if (User.IsInRole(AppRoles.Student))
+                {
+                    <a class="nav-link" asp-controller="Timetable" asp-action="Student">
+                        <span class="nav-icon" aria-hidden="true">▦</span> My timetable
+                    </a>
+                    <a class="nav-link" asp-controller="Timetable" asp-action="Attendance">
+                        <span class="nav-icon" aria-hidden="true">✓</span> My attendance
+                    </a>
+                    <a class="nav-link" asp-controller="StudentAssignments" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">✎</span> Assignments
+                    </a>
+                    <a class="nav-link" asp-controller="Materials" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">▤</span> Study materials
+                    </a>
+                    <a class="nav-link" asp-controller="Results" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">★</span> My results
+                    </a>
+                    <a class="nav-link" asp-controller="Results" asp-action="Exams">
+                        <span class="nav-icon" aria-hidden="true">◷</span> Exam timetable
+                    </a>
+                    <a class="nav-link" asp-controller="Fees" asp-action="MyFees">
+                        <span class="nav-icon" aria-hidden="true">₳</span> My fees
+                    </a>
+                }
+
+                @* Every signed-in user has a feed, so this link sits outside the role blocks. *@
+                <a class="nav-link" asp-controller="Notifications" asp-action="Index">
+                    <span class="nav-icon" aria-hidden="true">🔔</span> Notifications
+                </a>
+
+                @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin)
+                    || User.IsInRole(AppRoles.Registrar) || User.IsInRole(AppRoles.DepartmentAdmin))
+                {
+                    <a class="nav-link" asp-controller="Schedules" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◷</span> Schedule builder
+                    </a>
+                }
+
+                @* The registrar's publication queue. Reachable in its own right: the teacher
+                   mark grid is owner-scoped, so without this page the role whose whole job is
+                   publishing results had no page to publish from. *@
+                @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Registrar))
+                {
+                    <a class="nav-link" asp-controller="ResultPublication" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">★</span> Publish results
+                    </a>
+                }
+
+                @* Fees sit with the roles that hold ManageFees. The policy on the action is the
+                   real gate; the role list here only decides whether to draw the link. *@
+                @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin)
+                    || User.IsInRole(AppRoles.Registrar) || User.IsInRole(AppRoles.FinanceOfficer))
+                {
+                    <a class="nav-link" asp-controller="Fees" asp-action="Ledger">
+                        <span class="nav-icon" aria-hidden="true">₳</span> Fees
+                    </a>
+                }
+
+                @* Notice authoring is registrar work; everyone else still reads the feed. *@
+                @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Registrar))
+                {
+                    <a class="nav-link" asp-controller="Notifications" asp-action="Notices">
+                        <span class="nav-icon" aria-hidden="true">📢</span> Post notice
+                    </a>
+                }
+
+                @* The audit trail is evidence, so the link is drawn for the same roles the ViewAudit policy
+                   admits — SuperAdmin, Admin and Registrar. The policy on the action is the real
+                   gate; this only decides whether to show the link. *@
+                @if (User.IsInRole(AppRoles.SuperAdmin) || User.IsInRole(AppRoles.Admin)
+                    || User.IsInRole(AppRoles.Registrar))
+                {
+                    <a class="nav-link" asp-controller="Audit" asp-action="Index">
+                        <span class="nav-icon" aria-hidden="true">◉</span> Audit log
+                    </a>
+                }
+
+                <span class="nav-section">Coming soon</span>
+
+                <span class="nav-link disabled-link" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">◈</span> Students
+                </span>
+                <span class="nav-link disabled-link" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">◉</span> Teachers
+                </span>
+                <span class="nav-link disabled-link" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">▤</span> Courses
+                </span>
+                <span class="nav-link disabled-link" aria-disabled="true">
+                    <span class="nav-icon" aria-hidden="true">◑</span> Reports
+                </span>
+            </nav>
+
+            <div class="sidebar-footer">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <span class="user-chip">
+                        <strong>@User.Identity!.Name</strong>
+                        <small>@(User.IsInRole(AppRoles.SuperAdmin) ? AppRoles.SuperAdmin
+                            : User.IsInRole(AppRoles.Admin) ? AppRoles.Admin
+                            : User.IsInRole(AppRoles.Registrar) ? AppRoles.Registrar
+                            : User.IsInRole(AppRoles.DepartmentAdmin) ? AppRoles.DepartmentAdmin
+                            : User.IsInRole(AppRoles.Teacher) ? AppRoles.Teacher
+                            : User.IsInRole(AppRoles.FinanceOfficer) ? AppRoles.FinanceOfficer
+                            : AppRoles.Student)</small>
+                    </span>
+
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="mt-3">
+                        <button type="submit" class="btn btn-sm btn-outline-light w-100">Sign out</button>
+                    </form>
+                }
+                else
+                {
+                    <span class="phase-pill">Phase 2 · Auth &amp; Authorization</span>
+                    <a asp-controller="Account" asp-action="Login"
+                       class="btn btn-sm btn-primary w-100 mt-2">Sign in</a>
+                }
+            </div>
+        </aside>
+
+        <div class="app-main">
+            <header class="app-topbar">
+                <button class="btn btn-icon d-lg-none" type="button" data-sidebar-toggle
+                        aria-controls="appSidebar" aria-expanded="false" aria-label="Toggle navigation">
+                    <span aria-hidden="true">☰</span>
+                </button>
+
+                <nav aria-label="Breadcrumb">
+                    <ol class="breadcrumb app-breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+                    </ol>
+                </nav>
+
+                <div class="topbar-actions">
+                    <span class="env-chip">@HostEnvironment.EnvironmentName</span>
+
+                    @* The bell is fetched on load rather than rendered inline. An unread count
+                       baked into every page would be stale the moment anything was published,
+                       and the SignalR client refreshes it again on arrival. The container holds
+                       no markup of its own so there is no flash of a zero-count bell. *@
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <div id="notifBellHost" data-notification-bell
+                             aria-live="polite" aria-label="Notifications"></div>
+                    }
+                </div>
+            </header>
+
+            <main id="main-content" class="app-content" role="main">
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <div class="sidebar-backdrop" data-sidebar-backdrop hidden></div>
+
+    @* Live toasts append here. aria-live announces an arriving notification without
+       stealing focus from whatever the user was doing. *@
+    <div id="notificationToasts" class="notification-toasts"
+         aria-live="polite" aria-atomic="false"></div>
+
+    <footer class="app-footer">
+        <span>&copy; @DateTime.UtcNow.Year CampusConnect — University ERP &amp; Student Portal</span>
+        <span class="text-muted">Phase 1 · Foundation complete</span>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @* The SignalR browser client, vendored locally rather than pulled from a CDN so live
+       notifications keep working offline and in an air-gapped deployment. *@
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/notifications.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

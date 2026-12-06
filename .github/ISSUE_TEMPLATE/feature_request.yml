@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest new functionality
+labels: enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the need, not the solution. That usually leads to a better one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+    validations:
+      required: true
+
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Which area?
+      options:
+        - Academic structure (departments, programs, courses, semesters)
+        - Enrollment and registration
+        - Scheduling and attendance
+        - Assessment, exams and results
+        - Fees and finance
+        - Communication and notifications
+        - Reporting and audit
+        - Infrastructure, Docker or CI
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

@@ -1,0 +1,111 @@
+@model DashboardViewModel
+
+@{
+    Layout = "_Layout";
+}
+
+<div class="dash-header">
+    <div>
+        <h1 class="page-title">@Model.Title</h1>
+        @if (!string.IsNullOrWhiteSpace(Model.ScopeNote))
+        {
+            <p class="page-subtitle">@Model.ScopeNote</p>
+        }
+    </div>
+</div>
+
+@if (Model.IsEmpty)
+{
+    @* One honest empty state instead of a row of zeroes, which would read as real data. *@
+    <partial name="_EmptyState"
+             model="@(new EmptyStateViewModel(
+                 "Nothing to show yet",
+                 "There is no data for your dashboard yet. It will fill in as activity is recorded."))" />
+}
+else
+{
+    <section class="kpi-grid" aria-label="Key figures">
+        @foreach (var tile in Model.Tiles)
+        {
+            <article class="kpi-card kpi-@tile.Tone">
+                <div class="kpi-head">
+                    @if (!string.IsNullOrWhiteSpace(tile.Icon))
+                    {
+                        <span class="kpi-icon" aria-hidden="true">@tile.Icon</span>
+                    }
+                    <h2 class="kpi-label">@tile.Label</h2>
+                </div>
+                <p class="kpi-value">@tile.Value</p>
+                @if (!string.IsNullOrWhiteSpace(tile.Detail))
+                {
+                    <p class="kpi-detail">@tile.Detail</p>
+                }
+            </article>
+        }
+    </section>
+
+    @if (Model.Charts.Any())
+    {
+        <section class="chart-grid" aria-label="Charts">
+            @foreach (var chart in Model.Charts)
+            {
+                <figure class="chart-card" id="chart-card-@chart.Id">
+                    <figcaption class="chart-title">@chart.Title</figcaption>
+
+                    @if (chart.IsEmpty)
+                    {
+                        @* Rendered server-side so an empty chart never depends on JavaScript
+                           running; Chart.js will otherwise draw a blank grid that looks broken. *@
+                        <p class="chart-empty">@chart.EmptyMessage</p>
+                    }
+                    else
+                    {
+                        <div class="chart-canvas-wrap">
+                            <canvas id="@chart.Id"
+                                    role="img"
+                                    aria-label="@chart.Title"
+                                    data-chart-kind="@chart.Kind"
+                                    data-chart-has-secondary="@chart.HasSecondaryValue.ToString().ToLowerInvariant()"></canvas>
+                        </div>
+
+                        @* Data travels as JSON rather than a JS literal, so a course code
+                           containing a quote cannot break the script. *@
+                        <script type="application/json" id="data-@chart.Id">@Html.Raw(chart.Json)</script>
+                    }
+                </figure>
+            }
+        </section>
+    }
+
+    @if (Model.Upcoming.Count > 0)
+    {
+        <section class="dash-upcoming" aria-label="Upcoming deadlines">
+            <h2 class="section-title">Upcoming</h2>
+            <ul class="upcoming-list">
+                @foreach (var item in Model.Upcoming)
+                {
+                    <li class="upcoming-row @(item.IsOverdue ? "is-overdue" : null)">
+                        <span class="upcoming-kind" aria-hidden="true">@item.Kind</span>
+                        <span class="upcoming-body">
+                            <span class="upcoming-title">@item.Title</span>
+                            @if (!string.IsNullOrWhiteSpace(item.Subtitle))
+                            {
+                                <span class="upcoming-subtitle">@item.Subtitle</span>
+                            }
+                        </span>
+                        <time class="upcoming-when" datetime="@item.DueAt.ToString("O")">
+                            @item.DueAt.ToString("ddd d MMM")
+                        </time>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@section Scripts {
+    @* Vendored locally rather than from a CDN, so charts still render offline and in an
+       air-gapped deployment — the same reasoning as the SignalR client. *@
+    <script src="~/lib/chart.js/dist/chart.umd.js"></script>
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}

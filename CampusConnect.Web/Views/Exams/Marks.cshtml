@@ -1,0 +1,183 @@
+@model CampusConnect.Application.DTOs.Exams.ResultEntryDto
+@using CampusConnect.Domain.Enums
+
+@* The four components are declared once here instead of being repeated in the header and
+   the body. Without this the two lists drift apart and the grades get misaligned. *@
+@{
+    var components = new[]
+    {
+        new
+        {
+            Label = "Attendance",
+            Field = "AttendanceMarks",
+            ValueOf = (Func<CampusConnect.Application.DTOs.Exams.ResultRowDto, decimal>)(r => r.AttendanceMarks),
+            MaximumOf = (Func<CampusConnect.Application.DTOs.Exams.ResultEntryDto, decimal>)(m => m.AttendanceOutOf)
+        },
+        new
+        {
+            Label = "Assignment",
+            Field = "AssignmentMarks",
+            ValueOf = (Func<CampusConnect.Application.DTOs.Exams.ResultRowDto, decimal>)(r => r.AssignmentMarks),
+            MaximumOf = (Func<CampusConnect.Application.DTOs.Exams.ResultEntryDto, decimal>)(m => m.AssignmentOutOf)
+        },
+        new
+        {
+            Label = "Midterm",
+            Field = "MidtermMarks",
+            ValueOf = (Func<CampusConnect.Application.DTOs.Exams.ResultRowDto, decimal>)(r => r.MidtermMarks),
+            MaximumOf = (Func<CampusConnect.Application.DTOs.Exams.ResultEntryDto, decimal>)(m => m.MidtermOutOf)
+        },
+        new
+        {
+            Label = "Final",
+            Field = "FinalMarks",
+            ValueOf = (Func<CampusConnect.Application.DTOs.Exams.ResultRowDto, decimal>)(r => r.FinalMarks),
+            MaximumOf = (Func<CampusConnect.Application.DTOs.Exams.ResultEntryDto, decimal>)(m => m.FinalOutOf)
+        }
+    };
+
+    var hasEditableRows = Model.Rows.Any(r => r.Status == ResultStatus.Pending);
+}
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+else if (TempData["StatusMessage"] is string status)
+{
+    <div class="alert alert-success" role="status">@status</div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Enter marks</h1>
+        <p class="page-subtitle">
+            @Model.CourseCode · Section @Model.SectionCode · @Model.CourseTitle ·
+            graded against @Model.ScaleName
+        </p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">All exams</a>
+</div>
+
+@* Publication is a separate, registrar-only step. Teachers see the button, but the policy
+   on the action is the real enforcement — hiding markup is not authorization. *@
+<div class="panel">
+    <div class="panel-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>
+            @Model.Rows.Count student(s) · @Model.PublishedCount published ·
+            @Model.PendingCount awaiting publication
+        </span>
+        <form asp-action="Publish" method="post" asp-route-offeringId="@Model.OfferingId" class="d-inline">
+            <button type="submit" class="btn btn-sm btn-primary"
+                    onclick="return confirm('Publish all results for this section?');">
+                Publish all results
+            </button>
+        </form>
+    </div>
+@* One form wraps the whole table. The inputs live in sibling <td> elements, so a per-row form
+   in the last column cannot reach them — the earlier version did exactly that and posted
+   stale hidden values, silently discarding every edit while reporting success. The
+   "Form.Entries[i]" prefix is required because the action binds a ResultEntryFormDto
+   parameter; without it model binding drops the fields and saves nothing. *@
+@if (hasEditableRows)
+{
+    <form asp-action="SaveMarks" method="post" asp-route-offeringId="@Model.OfferingId">
+        <input type="hidden" name="Form.OfferingId" value="@Model.OfferingId" />
+        <div class="table-responsive">
+            <table class="table data-table">
+                <caption class="visually-hidden">Component marks</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Student</th>
+                        @foreach (var component in components)
+                        {
+                            <th scope="col" class="text-end">@component.Label</th>
+                        }
+                        <th scope="col" class="text-end">Total</th>
+                        <th scope="col">Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @* The entry index counts only editable rows. Using the table row index
+                       instead would post "Entries[2]" with nothing at 0 and 1, and model
+                       binding would materialise those gaps as default entries whose empty
+                       ResultId the service then rejects as "not enrolled" — a lock on one
+                       student breaking the save for everyone else in the section. *@
+                    @{ var entryIndex = 0; }
+                    @foreach (var row in Model.Rows)
+                    {
+                        var locked = row.Status != ResultStatus.Pending;
+                        string? prefix = null;
+
+                        if (!locked)
+                        {
+                            prefix = $"Form.Entries[{entryIndex}]";
+                            entryIndex++;
+                        }
+
+                        <tr>
+                            <th scope="row" data-label="Student">
+                                @row.StudentName
+                                <div class="rule-hint">@row.StudentNumber</div>
+                                @if (prefix is not null)
+                                {
+                                    <input type="hidden" name="@(prefix).ResultId" value="@row.ResultId" />
+                                }
+                            </th>
+                            @foreach (var component in components)
+                            {
+                                <td class="text-end" data-label="@component.Label">
+                                    @if (prefix is null)
+                                    {
+                                        @component.ValueOf(row).ToString("0.##")
+                                    }
+                                    else
+                                    {
+                                        <input type="number" step="0.5" min="0" max="@component.MaximumOf(Model)"
+                                               class="form-control form-control-sm d-inline-block"
+                                               style="max-width:5rem;"
+                                               name="@(prefix).@component.Field"
+                                               value="@component.ValueOf(row).ToString("0.##")"
+                                               aria-label="@($"{component.Label} marks for {row.StudentName}")" />
+                                    }
+                                </td>
+                            }
+                            <td class="text-end" data-label="Total">
+                                <strong>@row.TotalPercentage.ToString("0.##")%</strong>
+                            </td>
+                            <td data-label="Grade">
+                                @if (locked)
+                                {
+                                    <span class="status-pill status-active">
+                                        @(row.Status == ResultStatus.Published ? "Published" : "Failed")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="rule-hint">@row.LetterGrade (pending)</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="panel-body d-flex gap-3 flex-wrap align-items-center">
+            <button type="submit" class="btn btn-primary">
+                Save @(Model.PendingCount) student(s)
+            </button>
+            <span class="rule-hint">
+                Saving never publishes. A registrar releases these to students.
+            </span>
+        </div>
+    </form>
+}
+else
+{
+    <div class="panel-body">
+        <p class="text-muted mb-0">
+            Every result for this section has been published and is now locked.
+        </p>
+    </div>
+}
+</div>
