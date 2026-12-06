@@ -63,3 +63,7 @@ Thumbs.db
 ## IDE / database local files
 *.mdf
 *.ldf
+## Local verification artefacts (generated PDFs, rendered page images)
+## Screenshots under docs/screenshots are deliberately tracked; these are not.
+/*.pdf
+/*.png
